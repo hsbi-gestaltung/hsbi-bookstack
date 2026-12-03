@@ -1,0 +1,4 @@
+transcoder.env
+work/
+__pycache__/
+*.example

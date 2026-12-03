@@ -1,0 +1,17 @@
+# Secrets
+.env
+transcoder/transcoder.env
+
+# Runtime data (database, uploads, logs, keys)
+data/
+
+# Licensed HSBI corporate design assets – installed with scripts/install-cd-assets.sh
+themes/hsbi-fb1/public/fonts/*
+!themes/hsbi-fb1/public/fonts/.gitkeep
+themes/hsbi-fb1/public/img/*
+!themes/hsbi-fb1/public/img/.gitkeep
+
+# OS / tooling
+.DS_Store
+__pycache__/
+*.pyc

@@ -1,0 +1,79 @@
+# HSBI Bookstack – Fachbereich Gestaltung
+# All secrets and site-specific values come from .env (see .env.example).
+# Images are pinned to the versions this setup was tested with. Update deliberately
+# (see README, "Updates"), never via a plain "latest" pull.
+
+name: hsbi-bookstack
+
+services:
+  bookstack_db:
+    image: lscr.io/linuxserver/mariadb:${MARIADB_VERSION:-11.8.10-r0-ls243}
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
+      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD fehlt in .env}
+      - MYSQL_DATABASE=bookstack
+      - MYSQL_USER=bookstack
+      - MYSQL_PASSWORD=${DB_PASSWORD:?DB_PASSWORD fehlt in .env}
+    volumes:
+      - ./data/db:/config
+
+  bookstack:
+    image: lscr.io/linuxserver/bookstack:${BOOKSTACK_VERSION:-v26.09.3-ls302}
+    restart: unless-stopped
+    depends_on:
+      - bookstack_db
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Europe/Berlin}
+      - APP_URL=${APP_URL:?APP_URL fehlt in .env}
+      - APP_KEY=${APP_KEY:?APP_KEY fehlt in .env}
+      - APP_LANG=de
+      - APP_THEME=hsbi-fb1
+      # Upload limit in MB; must match upload_max_filesize in config/zz-hsbi.ini
+      - FILE_UPLOAD_SIZE_LIMIT=2048
+      # Also read our PHP settings from /hsbi-php (after the image's /config/php)
+      - PHP_INI_SCAN_DIR=:/config/php:/hsbi-php
+      - DB_HOST=bookstack_db
+      - DB_PORT=3306
+      - DB_USERNAME=bookstack
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DATABASE=bookstack
+    ports:
+      - "${HTTP_PORT:-8081}:80"
+    volumes:
+      - ./data/app:/config
+      - ./themes/hsbi-fb1:/config/www/themes/hsbi-fb1
+      - ./config:/hsbi-php:ro
+
+  # Converts uploaded videos to web-optimised MP4 (replaces the QuickHelp cron job).
+  # Needs an API token, see README "Video-Konverter einrichten".
+  transcoder:
+    build: ./transcoder
+    restart: unless-stopped
+    depends_on:
+      - bookstack
+      - bookstack_db
+    env_file:
+      - path: ./transcoder/transcoder.env
+        required: false
+    environment:
+      - BOOKSTACK_URL=http://bookstack
+      - DB_HOST=bookstack_db
+      - DB_PORT=3306
+      - DB_USERNAME=bookstack
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DATABASE=bookstack
+      - FILES_ROOT=/files
+    volumes:
+      - ./data/app/www/files:/files:ro
+      # Named volume: keeps the image's ownership of /work (container user uid 1000)
+      - transcoder-work:/work
+    profiles:
+      - transcoder
+
+volumes:
+  transcoder-work:

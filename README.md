@@ -93,7 +93,7 @@ Danach den Reverse Proxy auf `HTTP_PORT` (Standard 8081) zeigen lassen. Die Adre
 Bookstack legt beim ersten Start den Benutzer **`admin@admin.com`** mit dem Passwort **`password`** an.
 
 1. Sofort anmelden.
-2. Oben rechts das Profilmenü öffnen, dann *Mein Konto*.
+2. Oben rechts das Profilmenü öffnen, dann *Mein Account*.
 3. E-Mail-Adresse und Passwort ändern.
 
 ## Video-Konverter einrichten
@@ -125,12 +125,13 @@ Diese Einstellungen gehören zur Einrichtung. Sie lassen sich nicht per Datei vo
 
 | Wo | Was | Warum |
 |---|---|---|
-| *Einstellungen → Registrierung* | **Öffentlichen Zugriff erlauben** einschalten | Wer einen QR-Code an einer Maschine scannt, soll die Anleitung ohne Login sehen. Ist das aus, landet er auf der Anmeldeseite. |
-| *Einstellungen → Rollen → Öffentlich* | Nur Leserechte vergeben | Gäste dürfen lesen, sonst nichts. |
+| *Einstellungen → Funktionen & Sicherheit* | **Öffentlichen Zugriff gewähren** einschalten, dann *Einstellungen speichern* | Wer einen QR-Code an einer Maschine scannt, soll die Anleitung ohne Login sehen. Ist das aus, landet er auf der Anmeldeseite. |
+| *Einstellungen → Rollen → Public* | Nur Leserechte vergeben | Gäste dürfen lesen, sonst nichts. |
+| *Einstellungen → Rollen → Editor* | Bei **Anhänge** Erstellen, Bearbeiten und Löschen auf *Alle* setzen, bei **Kommentare** Erstellen auf *Alle* und Bearbeiten/Löschen auf *Eigene*, dann *Rolle speichern* | Ohne diesen Schritt können Editoren in Bookstack keine Videos und PDFs hochladen und nicht kommentieren. In der Standardrolle fehlen diese Rechte. |
 | *Einstellungen → Benutzer* | Konten für Werkstattleitung und SHKs mit der Rolle **Editor** anlegen | Ersetzt das gemeinsame QuickHelp-Passwort. Jeder bekommt einen eigenen Zugang. |
-| *Einstellungen → Anpassung* | Anwendungsname, z. B. „Werkstatt-Wiki“ | Erscheint im Kopf neben dem Logo. Beim Standardnamen „BookStack“ wird kein Name angezeigt. |
+| *Einstellungen → Personalisierung* | Anwendungsname, z. B. „Werkstatt-Wiki“ | Erscheint im Kopf neben dem Logo. Beim Standardnamen „BookStack“ wird kein Name angezeigt. |
 
-Die Farb- und Logo-Einstellungen unter *Anpassung* haben keine Wirkung, solange das Theme aktiv ist. Farben, Schrift und Logo kommen aus dem Theme.
+Die Farb- und Logo-Einstellungen unter *Personalisierung* haben keine Wirkung, solange das Theme aktiv ist. Farben, Schrift und Logo kommen aus dem Theme.
 
 ## Funktionen im Überblick
 

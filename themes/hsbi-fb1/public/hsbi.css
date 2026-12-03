@@ -592,3 +592,9 @@ html.dark-mode .hsbi-gallery-count, html.dark-mode .hsbi-tile-meta { color: #a9a
 .hsbi-badge-pending { background: #fff; }
 html.dark-mode .hsbi-badge { color: #e6e3db; border-color: #555; background: transparent; }
 html.dark-mode .hsbi-badge-web { background: #3a3833; border-color: #3a3833; }
+
+/* Aktionen-Menü (z. B. „Exportieren") über dem QR-Etikett-Block darunter anzeigen */
+#actions { position: relative; z-index: 2; }
+/* Aktionen-Menüs nicht breiter als die Seitenleiste (sonst links abgeschnitten) */
+#actions .dropdown-menu { left: 0; right: 0; min-width: 0; width: auto; }
+#actions .dropdown-menu .icon-item, #actions .dropdown-menu a { white-space: normal; }

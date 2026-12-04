@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import secrets
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -11,6 +12,7 @@ from pathlib import Path
 
 REQUIRED_KEYS = ("BOOKSTACK_URL", "BOOKSTACK_TOKEN_ID", "BOOKSTACK_TOKEN_SECRET")
 PAGE_SIZE = 100
+MAX_RETRIES = 8
 
 
 class ConfigError(Exception):
@@ -58,21 +60,32 @@ class Api:
         req.add_header("Accept", "application/json")
         if content_type:
             req.add_header("Content-Type", content_type)
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                raw = resp.read()
-        except urllib.error.HTTPError as e:
-            body = e.read().decode("utf-8", "replace")
-            if e.code in (401, 403):
-                msg = f"API verweigert Zugriff ({e.code}) bei {method} {path}: Token und Rolle prüfen"
-            else:
-                msg = f"API-Fehler {e.code} bei {method} {path}: {body[:500]}"
-            raise ApiError(msg, e.code, body) from None
-        except (urllib.error.URLError, OSError) as e:
-            raise ApiError(f"Instanz nicht erreichbar: {self.base_url} ({e})", 0) from None
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    raw = resp.read()
+                break
+            except urllib.error.HTTPError as e:
+                if e.code == 429 and attempt < MAX_RETRIES:
+                    # Bookstack begrenzt API-Aufrufe pro Minute: warten und erneut versuchen
+                    wait = e.headers.get("Retry-After")
+                    time.sleep(float(wait) if wait and wait.isdigit() else 10)
+                    continue
+                self._raise(e, method, path)
+            except (urllib.error.URLError, OSError) as e:
+                raise ApiError(f"Instanz nicht erreichbar: {self.base_url} ({e})", 0) from None
         if not raw:
             return {}
         return json.loads(raw)
+
+    @staticmethod
+    def _raise(e, method, path):
+        body = e.read().decode("utf-8", "replace")
+        if e.code in (401, 403):
+            msg = f"API verweigert Zugriff ({e.code}) bei {method} {path}: Token und Rolle prüfen"
+        else:
+            msg = f"API-Fehler {e.code} bei {method} {path}: {body[:500]}"
+        raise ApiError(msg, e.code, body) from None
 
     def _json(self, method: str, path: str, data: dict):
         return self._request(method, path, data=json.dumps(data).encode("utf-8"),

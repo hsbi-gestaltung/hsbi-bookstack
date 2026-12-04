@@ -22,8 +22,21 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    limited = 0
+
     def do_GET(self):
         _Handler.seen.append(("GET", self.path, dict(self.headers), b""))
+        if self.path.startswith("/api/limited"):
+            if _Handler.limited < 2:
+                _Handler.limited += 1
+                body = b'{"error":{"code":429}}'
+                self.send_response(429)
+                self.send_header("Retry-After", "0")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            return self._reply(200, {"ok": "after-retry"})
         if self.path.startswith("/api/denied"):
             return self._reply(401, {"error": {"message": "nope"}})
         if self.path.startswith("/api/items"):
@@ -68,6 +81,11 @@ class ApiTests(unittest.TestCase):
             self.api.get("/denied")
         self.assertEqual(ctx.exception.status, 401)
         self.assertIn("Token", str(ctx.exception))
+
+    def test_rate_limit_retries(self):
+        _Handler.limited = 0
+        self.assertEqual(self.api.get("/limited"), {"ok": "after-retry"})
+        self.assertEqual(len(_Handler.seen), 3)
 
     def test_unreachable_raises_api_error(self):
         api = Api("http://127.0.0.1:1", "a", "b")

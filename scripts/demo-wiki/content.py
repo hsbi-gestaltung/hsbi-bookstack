@@ -354,9 +354,10 @@ SHK_BOOK = Book(
     internal="SHK",
     chapters=[
         Chapter("Einarbeitung", pages=[
-            pg("Erste Woche", p("Checkliste für den Start.") + ol("Vertrag und Unterlagen abgeben.",
-                                                                  "Hochschulkonto aktivieren.",
-                                                                  "Einweisung in die Werkstatt.")),
+            Page("Erste Woche", BSP + p("Checkliste für den Start (auch als PDF im Anhang).")
+                 + ol("Vertrag und Unterlagen abgeben.", "Hochschulkonto aktivieren.",
+                      "Einweisung in die Werkstatt."),
+                 tags=[tag("Galerie", "aus")], media=["orga-checkliste-pdf"]),
             pg("Ansprechpersonen", ul("Betreuung: Kim Beispiel", "Vertretung: Jo Beispiel")),
         ]),
         Chapter("Arbeitszeiterfassung", pages=[

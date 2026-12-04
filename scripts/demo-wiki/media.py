@@ -47,6 +47,8 @@ MEDIA: dict[str, dict] = {
     "naeh-overlock-pdf": _pdf("naeh-overlock.pdf", "Overlock"),
     "naeh-buegel-1": _v("naeh-buegel-1.mp4", "Dampfbügelstation", "Sicher bügeln"),
     "naeh-buegel-pdf": _pdf("naeh-buegel.pdf", "Dampfbügelstation"),
+    "orga-checkliste-pdf": {"file": "orga-checkliste.pdf", "title": "Checkliste erste Woche (SHK)",
+                            "subtitle": "Interne Checkliste (Beispiel)", "kind": "pdf"},
 }
 
 

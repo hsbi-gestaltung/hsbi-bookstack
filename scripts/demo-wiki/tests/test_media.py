@@ -53,7 +53,7 @@ class MediaTests(unittest.TestCase):
             for b in s.books:
                 for ch in b.chapters:
                     for p in ch.pages:
-                        if p.media:
+                        if p.media and ch.name == "Geräte":
                             kinds = {media.MEDIA[i]["kind"] for i in p.media}
                             self.assertEqual(kinds, {"video", "pdf"}, p.name)
 

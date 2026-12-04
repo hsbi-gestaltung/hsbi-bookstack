@@ -122,6 +122,10 @@ class ContentTests(unittest.TestCase):
             self.assertIn("callout", zu)
             self.assertIn("Passw", zu)
 
+    def test_internal_page_has_attachment(self):
+        p = page(book("SHK"), "Erste Woche")
+        self.assertEqual(p.media, ["orga-checkliste-pdf"])
+
     def test_roles_exact(self):
         self.assertEqual({r["display_name"] for r in C.ROLES}, {"SHK", "WHK", "Aushilfe"})
 

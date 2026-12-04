@@ -1,0 +1,124 @@
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+import content as C
+from bsapi import ConfigError
+from build import State, build
+from permissions import (apply_permissions, ensure_roles, ensure_users, internal_permissions,
+                         shelf_permissions)
+from tests.fake_api import FakeApi
+
+ROLE_IDS = {"Admin": 1, "Editor": 2, "Viewer": 3, "Public": 4, "Dienstkonto Video-Konverter": 5,
+            "SHK": 11, "WHK": 12, "Aushilfe": 13}
+ALL = {"view": True, "create": True, "update": True, "delete": True}
+READ = {"view": True, "create": False, "update": False, "delete": False}
+CONV = {"view": True, "create": False, "update": True, "delete": False}
+CLOSED = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
+
+
+def as_map(payload):
+    return {r["role_id"]: {k: r[k] for k in ("view", "create", "update", "delete")}
+            for r in payload["role_permissions"]}
+
+
+class PayloadTests(unittest.TestCase):
+    def test_internal_payload_shk(self):
+        pl = internal_permissions("SHK", ROLE_IDS)
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        self.assertEqual(as_map(pl), {11: READ, 12: READ, 2: ALL, 5: CONV})
+
+    def test_internal_payload_whk_excludes_shk(self):
+        self.assertEqual(as_map(internal_permissions("WHK", ROLE_IDS)), {12: READ, 2: ALL, 5: CONV})
+
+    def test_internal_payload_aushilfe(self):
+        self.assertEqual(as_map(internal_permissions("Aushilfe", ROLE_IDS)), {13: READ, 2: ALL, 5: CONV})
+
+    def test_converter_view_update_only(self):
+        for r in ("SHK", "WHK", "Aushilfe"):
+            self.assertEqual(as_map(internal_permissions(r, ROLE_IDS))[5], CONV)
+
+    def test_shelf_payload(self):
+        pl = shelf_permissions(ROLE_IDS)
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        self.assertEqual(as_map(pl), {11: READ, 12: READ, 13: READ, 2: READ})
+
+
+class RoleUserTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.api = FakeApi()
+        self.state = State(self.dir / "state.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_roles_created_without_permissions(self):
+        roles = ensure_roles(self.api, self.state)
+        for n in ("SHK", "WHK", "Aushilfe"):
+            obj = self.api.tables["roles"][roles[n]]
+            self.assertEqual(obj["permissions"], [])
+        self.assertEqual(roles["Editor"], 2)
+        self.assertFalse(self.api.by_name("roles", "Öffentlichkeitsarbeit"))
+
+    def test_missing_builtin_role_raises(self):
+        del self.api.tables["roles"][5]
+        with self.assertRaises(ConfigError) as ctx:
+            ensure_roles(self.api, self.state)
+        self.assertIn("Dienstkonto Video-Konverter", str(ctx.exception))
+
+    def test_users_creds_written_600(self):
+        roles = ensure_roles(self.api, self.state)
+        creds = self.dir / "creds.json"
+        ensure_users(self.api, self.state, roles, creds)
+        self.assertEqual(oct(os.stat(creds).st_mode & 0o777), "0o600")
+        data = json.loads(creds.read_text())
+        self.assertEqual(set(data), {u["email"] for u in C.USERS})
+        sam = next(u for u in self.api.tables["users"].values() if u["email"] == "sam.shk@beispiel.test")
+        self.assertEqual(sorted(sam["roles"]), sorted([roles["Viewer"], roles["SHK"]]))
+        self.assertFalse(sam["send_invite"])
+        self.assertEqual(data["sam.shk@beispiel.test"]["name"], "Sam SHK")
+        self.assertGreaterEqual(len(data["sam.shk@beispiel.test"]["password"]), 16)
+
+    def test_second_run_keeps_passwords(self):
+        roles = ensure_roles(self.api, self.state)
+        creds = self.dir / "creds.json"
+        ensure_users(self.api, self.state, roles, creds)
+        first = creds.read_text()
+        ensure_users(self.api, self.state, roles, creds)
+        self.assertEqual(creds.read_text(), first)
+        self.assertEqual(self.api.count("POST", "/users"), 4)
+
+    def test_lost_creds_resets_password(self):
+        roles = ensure_roles(self.api, self.state)
+        creds = self.dir / "creds.json"
+        ensure_users(self.api, self.state, roles, creds)
+        creds.unlink()
+        puts = self.api.count("PUT", "/users")
+        ensure_users(self.api, self.state, roles, creds)
+        self.assertEqual(self.api.count("PUT", "/users"), puts + 4)
+        self.assertEqual(self.api.count("POST", "/users"), 4)
+
+    def test_fresh_users_no_extra_put(self):
+        roles = ensure_roles(self.api, self.state)
+        ensure_users(self.api, self.state, roles, self.dir / "creds.json")
+        self.assertEqual(self.api.count("PUT", "/users"), 0)
+
+    def test_apply_permissions_sets_books_and_shelf(self):
+        build(self.api, self.state, C.SHELVES, structure_only=True, base_url="http://wiki.test")
+        roles = ensure_roles(self.api, self.state)
+        apply_permissions(self.api, self.state, roles)
+        shk = self.state.get("book:SHK")
+        org = self.state.get("shelf:Organisation")
+        self.assertEqual(as_map(self.api.permissions[f"/content-permissions/book/{shk}"]),
+                         as_map(internal_permissions("SHK", roles)))
+        self.assertIn(f"/content-permissions/bookshelf/{org}", self.api.permissions)
+        public = self.state.get("book:Objektwerkstatt")
+        self.assertNotIn(f"/content-permissions/book/{public}", self.api.permissions)
+
+
+if __name__ == "__main__":
+    unittest.main()

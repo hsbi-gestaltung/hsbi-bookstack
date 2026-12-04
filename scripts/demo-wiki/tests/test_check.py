@@ -2,7 +2,7 @@ import io
 import unittest
 from contextlib import redirect_stdout
 
-from check import expected, parse_csrf, print_table
+from check import expected, parse_csrf, print_table, search_hit
 
 
 class CheckTests(unittest.TestCase):
@@ -31,6 +31,16 @@ class CheckTests(unittest.TestCase):
         for actor, roles in actors.items():
             for target, ok in want[actor].items():
                 self.assertEqual(expected(roles, target), ok, (actor, target))
+
+    def test_search_hit_ignores_echoed_term(self):
+        html = ('<title>Nach Lehrunterstützung suchen</title><input name="term" value="Lehrunterstützung">'
+                '<a href="http://w/books/abschlussarbeiten-mode/page/x">Andere</a>')
+        self.assertFalse(search_hit(html, "whk"))
+
+    def test_search_hit_finds_result_link(self):
+        html = '<a href="http://w/books/whk/page/lehrunterstutzung" class="entity-list-item-link">L</a>'
+        self.assertTrue(search_hit(html, "whk"))
+        self.assertFalse(search_hit(html, "wh"))
 
     def test_print_table_detects_mismatch(self):
         buf = io.StringIO()

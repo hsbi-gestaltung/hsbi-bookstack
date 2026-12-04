@@ -304,6 +304,7 @@ scripts/
   install-cd-assets.sh       Schrift und Logo aus dem CD-Paket ins Theme kopieren
   create-transcoder-account.sh / .php
                              Dienstkonto und API-Token für den Konverter anlegen
+  demo-wiki/                 Demo-Gerüst mit Beispielinhalten per API anlegen/prüfen (siehe LIESMICH.md)
 LICENSE                      MIT-Lizenz
 data/                        Laufzeitdaten (nicht im Repo)
 ```

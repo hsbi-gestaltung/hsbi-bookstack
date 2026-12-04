@@ -34,6 +34,14 @@ def parse_csrf(html: str) -> str:
     return m.group(1)
 
 
+def search_hit(html: str, book_slug: str) -> bool:
+    """True, wenn die Ergebnisseite einen Link auf eine Seite oder ein Kapitel im Buch enthält.
+
+    Der Suchbegriff selbst steht immer im Titel und in den Suchfeldern; er zählt nicht.
+    """
+    return re.search(r'href="[^"]*/books/%s/(page|chapter)/' % re.escape(book_slug), html) is not None
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -90,7 +98,7 @@ def _targets(api, state: State) -> list[tuple[str, str, str]]:
                 for att in api.list("/attachments", {"uploaded_to": pg["id"]}):
                     out.append((book.internal, f"Anhang in {book.name}", f"/attachments/{att['id']}"))
             out.append((book.internal, f"Suche „{SEARCH_MARKER[book.internal]}“",
-                        "search:" + SEARCH_MARKER[book.internal]))
+                        f"search:{SEARCH_MARKER[book.internal]}:{bslug}"))
     return out
 
 
@@ -110,8 +118,8 @@ def run_checks(api, base_url: str, state: State, creds: dict) -> tuple[list[tupl
     for name, roles, s in actors:
         for key, label, path in targets:
             if path.startswith("search:"):
-                term = path.split(":", 1)[1]
-                actual = term in s.text("/search?" + urllib.parse.urlencode({"term": term}))
+                _, term, bslug = path.split(":", 2)
+                actual = search_hit(s.text("/search?" + urllib.parse.urlencode({"term": term})), bslug)
             else:
                 actual = s.visible(path)
             rows.append((name, label, expected(roles, key), actual))

@@ -144,12 +144,13 @@ def attach_media(api, state: State, page_id: int, page_key: str, media_ids: list
         oid = state.get(key)
         if oid is not None:
             try:
-                api.get(f"/attachments/{oid}")
-                continue
+                if int(api.get(f"/attachments/{oid}").get("uploaded_to", 0)) == int(page_id):
+                    continue
             except ApiError as e:
                 if e.status != 404:
                     raise
-                state.remove(key)
+            # Anhang fehlt oder hängt an einer alten (gelöschten) Seite: neu hochladen
+            state.remove(key)
         name = _attachment_name(m)
         if api.list("/attachments", {"uploaded_to": page_id, "name": name}):
             raise OwnershipError(f"Anhang „{name}“ an Seite {page_id} existiert bereits, "
@@ -165,7 +166,11 @@ def add_media(api, state: State, pages: dict, media_dir: Path, font_dir: Path | 
     if not tools_available():
         log("Medien übersprungen: ffmpeg/Chrome fehlt. Seiten werden ohne Videos und PDFs angelegt.")
         return 0
-    generate(media_dir, font_dir)
+    try:
+        generate(media_dir, font_dir)
+    except (subprocess.SubprocessError, OSError) as e:
+        log(f"Medien übersprungen: Erzeugen fehlgeschlagen ({e}). Seiten bleiben ohne Videos und PDFs.")
+        return 0
     created = 0
     for key, (page_id, page) in pages.items():
         if page.media:

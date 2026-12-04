@@ -76,6 +76,25 @@ class MediaTests(unittest.TestCase):
         files = [a["file"] for a in self.api.tables["attachments"].values() if a["uploaded_to"] == laser]
         self.assertIn("objekt-laser-2.mov", files)
 
+    def test_reuploads_when_page_was_recreated(self):
+        key, (pid, page) = next((k, v) for k, v in self.pages.items() if v[1].name == "Bandsäge")
+        att = self.api.post("/attachments", {"name": "alt", "uploaded_to": 99999})
+        for f in ("objekt-bandsaege-1.mp4", "objekt-bandsaege.pdf"):
+            self.state.set(f"attachment:{key}/{f}", att["id"])
+        n = media.attach_media(self.api, self.state, pid, key, page.media, self.media_dir)
+        self.assertEqual(n, 2)
+        self.assertEqual(sorted(a["file"] for a in self.api.tables["attachments"].values()
+                                if a["uploaded_to"] == pid), ["objekt-bandsaege-1.mp4", "objekt-bandsaege.pdf"])
+
+    def test_generation_error_warns_and_continues(self):
+        import subprocess
+        logs = []
+        with mock.patch.object(media, "tools_available", return_value=True), \
+             mock.patch.object(media, "generate", side_effect=subprocess.CalledProcessError(1, "ffmpeg")):
+            n = media.add_media(self.api, self.state, self.pages, self.media_dir, None, logs.append)
+        self.assertEqual(n, 0)
+        self.assertTrue(any("Medien übersprungen" in l for l in logs))
+
     def test_attach_idempotent(self):
         with mock.patch.object(media, "tools_available", return_value=True), \
              mock.patch.object(media, "generate", return_value=[]):

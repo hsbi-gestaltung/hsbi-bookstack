@@ -107,6 +107,32 @@ class RoleUserTests(unittest.TestCase):
         ensure_users(self.api, self.state, roles, self.dir / "creds.json")
         self.assertEqual(self.api.count("PUT", "/users"), 0)
 
+    def test_internal_book_protected_before_content(self):
+        from permissions import protector
+        roles = ensure_roles(self.api, self.state)
+        build(self.api, self.state, C.SHELVES, structure_only=False, base_url="http://wiki.test",
+              protect=protector(self.api, roles))
+        shk = self.state.get("book:SHK")
+        org = self.state.get("shelf:Organisation")
+        perm_idx = self.api.calls.index(("PUT", f"/content-permissions/book/{shk}"))
+        first_child = next(i for i, c in enumerate(self.api.calls)
+                           if c[0] == "POST" and c[1] in ("/chapters", "/pages") and i > self.api.calls.index(("POST", "/books")))
+        shk_create = [i for i, c in enumerate(self.api.calls) if c == ("POST", "/books")]
+        # Rechte stehen direkt nach dem Anlegen des Buchs, vor dessen erstem Kapitel
+        self.assertTrue(any(i < perm_idx for i in shk_create))
+        chapters_after = [i for i, c in enumerate(self.api.calls) if c == ("POST", "/chapters") and i > perm_idx]
+        shk_chapters = [c for c in self.api.tables["chapters"].values() if c["book_id"] == shk]
+        self.assertTrue(chapters_after)
+        self.assertEqual(self.api.permissions[f"/content-permissions/book/{shk}"],
+                         internal_permissions("SHK", roles))
+        self.assertIn(f"/content-permissions/bookshelf/{org}", self.api.permissions)
+        # kein Kapitel des Buchs SHK existierte vor dem Rechte-PUT
+        posts_before = sum(1 for i, c in enumerate(self.api.calls[:perm_idx]) if c == ("POST", "/chapters"))
+        other_books_chapters = sum(len(b.chapters) for s_ in C.SHELVES for b in s_.books
+                                   if b.name not in ("SHK", "WHK", "Aushilfen"))
+        self.assertLessEqual(posts_before, other_books_chapters)
+        self.assertEqual(len(shk_chapters), 6)
+
     def test_apply_permissions_sets_books_and_shelf(self):
         build(self.api, self.state, C.SHELVES, structure_only=True, base_url="http://wiki.test")
         roles = ensure_roles(self.api, self.state)

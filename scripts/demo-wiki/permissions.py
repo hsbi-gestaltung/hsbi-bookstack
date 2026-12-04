@@ -82,6 +82,16 @@ def shelf_permissions(roles: dict[str, int]) -> dict:
             "role_permissions": [_perm(roles[r], view=True) for r in SHELF_READERS]}
 
 
+def protector(api, roles: dict[str, int]):
+    """Callback für build(): setzt Rechte direkt nach dem Anlegen interner Bücher/Regale."""
+    def protect(kind: str, item, oid: int) -> None:
+        if kind == "book":
+            api.put(f"/content-permissions/book/{oid}", internal_permissions(item.internal, roles))
+        else:
+            api.put(f"/content-permissions/bookshelf/{oid}", shelf_permissions(roles))
+    return protect
+
+
 def apply_permissions(api, state: State, roles: dict[str, int]) -> None:
     for shelf in SHELVES:
         if shelf.internal:

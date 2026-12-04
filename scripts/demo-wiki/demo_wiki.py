@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -42,13 +43,12 @@ def run(args) -> int:
     if not args.nur_pruefen:
         import content
         from media import add_media
-        from permissions import apply_permissions, ensure_roles, ensure_users
+        from permissions import ensure_roles, ensure_users, protector
         stats: dict = {}
         pages: dict = {}
-        build(api, state, content.SHELVES, structure_only=args.nur_struktur, base_url=base,
-              stats=stats, pages_out=pages)
         roles = ensure_roles(api, state)
-        apply_permissions(api, state, roles)
+        build(api, state, content.SHELVES, structure_only=args.nur_struktur, base_url=base,
+              stats=stats, pages_out=pages, protect=protector(api, roles))
         log(f"Struktur und Rechte gesetzt. Neu angelegt: {stats['created']} Objekte.")
         if args.nur_struktur:
             log("Nur Struktur: keine Seiten, Medien oder Demo-Konten.")
@@ -82,6 +82,10 @@ def main(argv=None) -> int:
         return run(args)
     except (ConfigError, ApiError, OwnershipError) as e:
         print(f"Fehler: {e}", file=sys.stderr)
+        return 2
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as e:
+        # ValueError umfasst kaputtes JSON (Statusdatei, Antwort), OSError auch Verbindungsabbrüche
+        print(f"Fehler: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 
 

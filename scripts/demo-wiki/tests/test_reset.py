@@ -39,6 +39,16 @@ class ResetTests(unittest.TestCase):
         self.assertEqual(State(self.dir / "state.json").items(), [])
         self.assertFalse(self.creds.exists())
 
+    def test_reset_keeps_role_with_foreign_member(self):
+        self.full_build()
+        shk = self.state.get("role:SHK")
+        whk = self.state.get("role:WHK")
+        self.api.tables["users"][self.foreign_user["id"]]["roles"] = [shk]
+        reset(self.api, self.state, self.creds)
+        self.assertIn(shk, self.api.tables["roles"])
+        self.assertEqual(State(self.dir / "state.json").get("role:SHK"), shk)
+        self.assertNotIn(whk, self.api.tables["roles"])
+
     def test_reset_ignores_404(self):
         self.full_build()
         bid = self.state.get("book:Rahmenlager")

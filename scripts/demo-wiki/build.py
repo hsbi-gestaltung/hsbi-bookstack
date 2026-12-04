@@ -106,11 +106,14 @@ def _ensure_page(api, state, book: Book, chapter_name: str, chapter_id: int | No
 
 
 def _ensure_book(api, state, book: Book, structure_only: bool, includes: dict, stats: dict,
-                 created_pages: dict) -> dict:
+                 created_pages: dict, protect=None) -> dict:
     obj = ensure(api, state, "/books", f"book:{book.name}", {"name": book.name},
                  {"name": book.name, "description_html": book.description_html, "tags": book.tags},
                  stats=stats)
     bid = obj["id"]
+    if book.internal and protect:
+        # Rechte sofort setzen, bevor Kapitel oder Seiten im internen Buch entstehen
+        protect("book", book, bid)
     for ch in book.chapters:
         if structure_only and not book.internal:
             continue
@@ -138,7 +141,7 @@ def _shelf_description(shelf: Shelf, books: dict[str, dict], base_url: str) -> s
 
 
 def build(api, state: State, shelves: list[Shelf], structure_only: bool, base_url: str,
-          stats: dict | None = None, pages_out: dict | None = None) -> dict[str, int]:
+          stats: dict | None = None, pages_out: dict | None = None, protect=None) -> dict[str, int]:
     """Legt Regale, Bücher, Kapitel und (ohne structure_only) Seiten an.
 
     Rückgabe: Buchname → Buch-ID. pages_out (optional) erhält Statusschlüssel → (Seiten-ID, Page).
@@ -151,12 +154,15 @@ def build(api, state: State, shelves: list[Shelf], structure_only: bool, base_ur
     for shelf in shelves:
         for book in shelf.books:
             if book.name not in books:
-                books[book.name] = _ensure_book(api, state, book, structure_only, includes, stats, created_pages)
+                books[book.name] = _ensure_book(api, state, book, structure_only, includes, stats, created_pages,
+                                                protect)
     for shelf in shelves:
         desc = _shelf_description(shelf, books, base_url)
         book_ids = [books[b.name]["id"] for b in shelf.books]
         obj = ensure(api, state, "/shelves", f"shelf:{shelf.name}", {"name": shelf.name},
                      {"name": shelf.name, "description_html": desc, "books": book_ids}, stats=stats)
+        if shelf.internal and protect:
+            protect("shelf", shelf, obj["id"])
         current = [b["id"] if isinstance(b, dict) else b for b in obj.get("books", [])]
         if current != book_ids or obj.get("description_html") != desc:
             api.put(f"/shelves/{obj['id']}", {"description_html": desc, "books": book_ids})

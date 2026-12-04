@@ -1,0 +1,136 @@
+"""Prüft per echter Web-Anmeldung, wer welche internen Inhalte sieht."""
+from __future__ import annotations
+
+import http.cookiejar
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from build import State
+from content import SHELVES, USERS
+
+# internes Buch (Book.internal) → Rollen mit Leserecht; "shelf" = Regal Organisation
+ACCESS = {
+    "SHK": {"SHK", "WHK", "Editor", "Admin"},
+    "WHK": {"WHK", "Editor", "Admin"},
+    "Aushilfe": {"Aushilfe", "Editor", "Admin"},
+    "shelf": {"SHK", "WHK", "Aushilfe", "Editor", "Admin"},
+}
+# eindeutiger Seitentitel je internem Buch für die Suchprobe
+SEARCH_MARKER = {"SHK": "Redaktionsablauf", "WHK": "Lehrunterstützung", "Aushilfe": "Eventfotografie"}
+PUBLIC_PROBE = "Objektwerkstatt"
+
+
+def expected(roles: list[str], target: str) -> bool:
+    return bool(set(roles) & ACCESS[target])
+
+
+def parse_csrf(html: str) -> str:
+    m = (re.search(r'name="_token"\s+value="([^"]+)"', html)
+         or re.search(r'<meta\s+name="token"\s+content="([^"]+)"', html))
+    if not m:
+        raise ValueError("CSRF-Token nicht gefunden")
+    return m.group(1)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class WebSession:
+    def __init__(self, base_url: str):
+        self.base_url = base_url.rstrip("/")
+        self.jar = http.cookiejar.CookieJar()
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(self.jar), _NoRedirect())
+
+    def _open(self, path: str, data: bytes | None = None) -> tuple[int, str, str]:
+        req = urllib.request.Request(self.base_url + path, data=data)
+        try:
+            with self.opener.open(req, timeout=60) as r:
+                return r.status, r.headers.get("Location", ""), r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, e.headers.get("Location", ""), e.read().decode("utf-8", "replace")
+
+    def login(self, email: str, password: str) -> bool:
+        _, _, body = self._open("/login")
+        form = urllib.parse.urlencode({"_token": parse_csrf(body), "email": email,
+                                       "password": password}).encode()
+        status, loc, _ = self._open("/login", form)
+        return status in (302, 303) and not loc.rstrip("/").endswith("/login")
+
+    def visible(self, path: str) -> bool:
+        status, _, _ = self._open(path)
+        return status == 200
+
+    def text(self, path: str) -> str:
+        status, _, body = self._open(path)
+        return body if status == 200 else ""
+
+
+def _targets(api, state: State) -> list[tuple[str, str, str]]:
+    """(Ziel-Schlüssel für expected, Beschreibung, Pfad oder 'search:<begriff>')."""
+    out = []
+    for shelf in SHELVES:
+        if shelf.internal:
+            sid = state.get(f"shelf:{shelf.name}")
+            out.append(("shelf", f"Regal {shelf.name}", f"/shelves/{api.get(f'/shelves/{sid}')['slug']}"))
+        for book in shelf.books:
+            if not book.internal:
+                continue
+            bid = state.get(f"book:{book.name}")
+            bslug = api.get(f"/books/{bid}")["slug"]
+            out.append((book.internal, f"Buch {book.name}", f"/books/{bslug}"))
+            pages = api.list("/pages", {"book_id": bid})
+            if pages:
+                out.append((book.internal, f"Seite in {book.name}", f"/books/{bslug}/page/{pages[0]['slug']}"))
+            for pg in pages:
+                for att in api.list("/attachments", {"uploaded_to": pg["id"]}):
+                    out.append((book.internal, f"Anhang in {book.name}", f"/attachments/{att['id']}"))
+            out.append((book.internal, f"Suche „{SEARCH_MARKER[book.internal]}“",
+                        "search:" + SEARCH_MARKER[book.internal]))
+    return out
+
+
+def run_checks(api, base_url: str, state: State, creds: dict) -> tuple[list[tuple[str, str, bool, bool]], bool]:
+    """Rückgabe: (Zeilen, öffentlicher Zugriff an?)."""
+    actors: list[tuple[str, list[str], WebSession]] = [("Gast", [], WebSession(base_url))]
+    for u in USERS:
+        entry = creds.get(u["email"])
+        if not entry:
+            continue
+        s = WebSession(base_url)
+        if not s.login(u["email"], entry["password"]):
+            raise RuntimeError(f"Anmeldung als {u['name']} fehlgeschlagen")
+        actors.append((u["name"], u["roles"], s))
+    targets = _targets(api, state)
+    rows = []
+    for name, roles, s in actors:
+        for key, label, path in targets:
+            if path.startswith("search:"):
+                term = path.split(":", 1)[1]
+                actual = term in s.text("/search?" + urllib.parse.urlencode({"term": term}))
+            else:
+                actual = s.visible(path)
+            rows.append((name, label, expected(roles, key), actual))
+    pub_id = state.get(f"book:{PUBLIC_PROBE}")
+    public_on = False
+    if pub_id:
+        public_on = actors[0][2].visible(f"/books/{api.get(f'/books/{pub_id}')['slug']}")
+    return rows, public_on
+
+
+def print_table(rows: list[tuple[str, str, bool, bool]]) -> bool:
+    ok_all = True
+    w1 = max([len(r[0]) for r in rows] + [6])
+    w2 = max([len(r[1]) for r in rows] + [4])
+    print(f"{'Person':<{w1}}  {'Ziel':<{w2}}  erwartet  tatsächlich")
+    for actor, target, exp, act in rows:
+        ok = exp == act
+        ok_all &= ok
+        mark = "ok" if ok else "FEHLER"
+        print(f"{actor:<{w1}}  {target:<{w2}}  {'sichtbar' if exp else 'gesperrt':<8}  "
+              f"{'sichtbar' if act else 'gesperrt':<8}  {mark}")
+    return ok_all

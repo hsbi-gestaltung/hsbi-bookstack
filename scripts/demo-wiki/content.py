@@ -258,7 +258,7 @@ WERKSTAETTEN = [werkstatt_book(n) for n in WERKSTATT_SLUGS]
 
 def study_books(full: str) -> list[Book]:
     return [
-        Book("Studienverlauf & Module", f"<p>Orientierung im Studium {full}.</p>", pages=[
+        Book(f"Studienverlauf {full}", f"<p>Orientierung im Studium {full}.</p>", pages=[
             Page("Studienstart", BSP + p(f"Was Erstsemester im Studium {full} in den ersten Wochen erwartet."),
                  tags=[tag("Galerie", "aus")]),
             Page("Module im Überblick", BSP + p("Pflicht- und Wahlmodule je Semester (Beispiel).")
@@ -266,7 +266,7 @@ def study_books(full: str) -> list[Book]:
             Page("Auslandssemester", BSP + p("Ablauf, Fristen und Ansprechpersonen (Beispiel)."),
                  tags=[tag("Galerie", "aus")]),
         ]),
-        Book("Abschlussarbeiten", f"<p>Leitfaden für Bachelor- und Masterarbeiten in {full}.</p>", pages=[
+        Book(f"Abschlussarbeiten {full}", f"<p>Leitfaden für Bachelor- und Masterarbeiten in {full}.</p>", pages=[
             Page("Anmeldung und Fristen", BSP + p("Schritte von der Themenfindung bis zur Anmeldung."),
                  tags=[tag("Galerie", "aus")]),
             Page("Präsentation und Abgabe", BSP + p("Formate, Abgabeort und Termine (Beispiel)."),

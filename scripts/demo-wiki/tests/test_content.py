@@ -78,6 +78,11 @@ class ContentTests(unittest.TestCase):
             for n in s.links_to:
                 self.assertIn(n, WERKSTAETTEN)
 
+    def test_book_names_unique(self):
+        names = [b.name for s in C.SHELVES for b in s.books]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertIn("Abschlussarbeiten Mode", names)
+
     def test_studienrichtung_full_names_in_text(self):
         self.assertIn("Kommunikationsdesign", shelf("Kommunikationsdesign (KD)").description_html)
         self.assertIn("Mode", shelf("Mode (M)").description_html)

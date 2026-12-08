@@ -1,6 +1,6 @@
 # Demo-Wiki anlegen
 
-Legt über die Bookstack-API das Grundgerüst des Wikis mit Beispielinhalten an: sieben Regale (vier Studienrichtungen, Werkstätten, Gremien, Organisation), 20 Werkstatt-Bücher (drei davon ausgearbeitet mit Videos, PDFs und QR-Etiketten), sieben Gremien, die internen Bücher SHK, WHK und Aushilfen, die Rollen SHK, WHK und Aushilfe, Rechte und je ein Demo-Konto pro Rolle.
+Legt über die Bookstack-API das Grundgerüst des Wikis mit Beispielinhalten an: sieben Regale (vier Studienrichtungen, Werkstätten, Gremien, Organisation), 20 Werkstatt-Bücher (drei davon ausgearbeitet mit Videos, PDFs und QR-Etiketten), sieben Gremien, die internen Bücher SHK, WHK und Aushilfen, die Rollen SHK, WHK, Aushilfe, Angestellte und Lehrende, das Beispielbuch Veranstaltungen mit Aufgabenlisten, Rechte und je ein Demo-Konto pro Rolle.
 
 Hintergrund und Entscheidungen: `docs/superpowers/specs/2026-12-04-demo-wiki-design.md`.
 
@@ -22,6 +22,7 @@ python3 demo_wiki.py --reset               # alles vom Skript Angelegte wieder e
 ```
 
 - **Wiederholbar:** Ein zweiter Lauf legt nichts doppelt an. Was das Skript angelegt hat, steht in `demo-state.json`.
+- **Rechte der eigenen Rollen:** Bei jedem Lauf setzt das Skript die Rechte seiner Rollen (SHK, WHK, Aushilfe, Angestellte, Lehrende) neu. Von Hand ergänzte Rechte an diesen Rollen werden überschrieben.
 - **Fremde Inhalte bleiben unberührt:** Gibt es schon ein gleichnamiges Regal, Buch, eine Rolle oder ein Konto, das nicht vom Skript stammt, bricht es mit einer Meldung ab.
 - **`--nur-struktur`** ist für eine spätere Übertragung auf den echten Server gedacht: keine Beispielseiten, keine Medien, keine Demo-Konten.
 - **`--reset`** löscht Konten, Regale, Bücher (Inhalte landen im Papierkorb) und Rollen, die in `demo-state.json` stehen, und die Datei `demo-creds.json`.
@@ -40,6 +41,10 @@ Die Zugangsdaten stehen nach dem Lauf in `demo-creds.json` (nicht eingecheckt, n
 | Alex Angestellte | Viewer, Angestellte | Buch Veranstaltungen (Beispiel), darf dort bearbeiten |
 | Robin Lehrende | Viewer, Lehrende | Buch Veranstaltungen (Beispiel), darf dort bearbeiten |
 
+## Rollen für die Checklisten
+
+Die Rollen **Angestellte** und **Lehrende** haben *Kommentare erstellen (alle)* und *Seitenvorlagen verwalten*. Die Rollen **SHK**, **WHK** und **Aushilfe** bekommen *Kommentare erstellen (alle)*, damit sie abhaken dürfen. Abhaken setzt dieses Recht voraus.
+
 ## Prüfung
 
 Am Ende meldet sich das Skript als Gast und mit jedem Demo-Konto an und prüft für jedes interne Buch: Buchseite, eine Seite, Anhänge und die Suche. Die Tabelle zeigt „erwartet“ und „tatsächlich“. Abweichungen sind mit FEHLER markiert, der Exitcode ist dann 1.
@@ -48,7 +53,7 @@ Am Ende meldet sich das Skript als Gast und mit jedem Demo-Konto an und prüft f
 
 ## Checklisten-Prüfung
 
-Nach der Zugriffsprüfung (auch bei `--nur-pruefen`) testet das Skript die interaktiven Checklisten auf `Infotag 14.03.2027 (Beispiel)` mit echten Web-Sitzungen von Jo WHK, Robin Lehrende, Kim Editor und Sam SHK: Abhaken, doppeltes Abhaken, unbekannter Punkt, fehlendes Kommentarrecht, unsichtbare Seite, fehlendes CSRF-Token, fremden Haken entfernen (mit und ohne Recht), HTML-, Text- und PDF-Export, Versionsansicht und Opt-out per Schlagwort `Checkliste`=`aus`. Es setzt dafür das Opt-out-Schlagwort kurz auf der Beispielseite und entfernt es wieder. Voraussetzung: Das Theme läuft mit `HSBI_CHECKLISTEN=true`. Die Prüfung räumt eigene Test-Haken zuerst auf und hinterlässt als Demo-Zustand zwei Haken von Jo WHK (Punkte „Beamer im Audimax aufbauen“ und „Kabel prüfen“). Ein zweiter Lauf ist deshalb gefahrlos.
+Nach der Zugriffsprüfung (auch bei `--nur-pruefen`) testet das Skript die interaktiven Checklisten auf `Infotag 14.03.2027 (Beispiel)` mit echten Web-Sitzungen von Jo WHK, Robin Lehrende, Kim Editor und Sam SHK: Abhaken, doppeltes Abhaken, unbekannter Punkt, fehlendes Kommentarrecht, unsichtbare Seite, fehlendes CSRF-Token, fremden Haken entfernen (mit und ohne Recht), HTML-, Text- und PDF-Export, Versionsansicht und Opt-out per Schlagwort `Checkliste`=`aus`. Es setzt dafür das Opt-out-Schlagwort kurz auf der Beispielseite und entfernt es wieder. Voraussetzung: Das Theme läuft mit `HSBI_CHECKLISTEN=true` (Schalter in `.env` bzw. `compose.yaml` der Bookstack-Installation, siehe README). Nur diese Prüfung: `python3 demo_wiki.py --nur-pruefen`. Die Prüfung räumt eigene Test-Haken zuerst auf und hinterlässt als Demo-Zustand zwei Haken von Jo WHK (Punkte „Beamer im Audimax aufbauen“ und „Kabel prüfen“). Ein zweiter Lauf ist deshalb gefahrlos.
 
 **Handgriff, den die API nicht kann:** Als Admin `Infotag – Vorlage (Beispiel)` öffnen, im Seitenmenü *Als Vorlage markieren* wählen und im Buch `Veranstaltungen (Beispiel)` unter *Bearbeiten* diese Seite als *Standardvorlage* setzen. Eine neue Seite im Buch hat dann dieselben Aufgaben, aber keine Haken.
 

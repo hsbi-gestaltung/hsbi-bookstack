@@ -10,6 +10,7 @@ Das Repository enthält die komplette Einrichtung als Docker-Compose-Projekt:
 | **Theme `hsbi-fb1`** | Corporate Design der HSBI für den FB Gestaltung (CD-Manual 2023-04, Kap. 19) |
 | **Galerie** (im Theme) | Video- und PDF-Anhänge einer Seite als Kacheln mit Player (ersetzt die QuickHelp-Galerie) |
 | **QR-Etiketten** (im Theme) | QR-Code je Seite und druckfertiges Etikett 62 × 62 mm (Brother QL-820NWB, DK-22205) |
+| **Checklisten** (im Theme, optional) | Aufgabenlisten in Seiten lassen sich abhaken, mit Name und Zeit; per Schalter `HSBI_CHECKLISTEN` aktivierbar |
 | **Dienst `transcoder`** | Wandelt hochgeladene Videos automatisch in web-optimierte MP4 um (ersetzt den QuickHelp-Cronjob) |
 
 ---
@@ -165,6 +166,19 @@ Rechts auf jeder Seite steht der Block **QR-Etikett**, sichtbar nur für Nutzer 
 
 Die Adresse im QR-Code kommt aus `APP_URL`. Etiketten deshalb erst drucken, wenn die endgültige Adresse feststeht.
 
+### Interaktive Checklisten (optional)
+
+Aufgabenlisten, die im Editor als Aufgabenliste (Kontrollkästchen) angelegt sind, lassen sich auf der Seite abhaken. Neben dem Punkt erscheinen Name und Zeit der Person, die ihn abgehakt hat. Gedacht ist das z. B. für den Aufbau bei Veranstaltungen. Die Funktion ist standardmäßig **aus** (siehe [Konfiguration](#konfiguration)).
+
+- **Wer abhaken darf:** Wer die Seite sehen kann **und** in der Rolle das Recht *Kommentare erstellen* hat. Das Recht gilt für die ganze Rolle, wer abhaken darf, darf also auch kommentieren. Alle anderen sehen die Haken nur.
+- **Wer einen Haken entfernen darf:** die Person, die ihn gesetzt hat, und jeder mit Bearbeitungsrecht an der Seite.
+- **Ablage:** Die Haken stehen nicht in der Seite, sondern in der Tabelle `hsbi_checklist_ticks` in der Bookstack-Datenbank. Die Tabelle wird beim ersten Abhaken angelegt, ohne Bookstack-Migration, und ist im normalen Datenbank-Dump enthalten.
+- **Ein Punkt ist sein Text:** Ein Punkt wird über seinen Wortlaut erkannt. Wird er umformuliert, ist der Haken weg und der Punkt wieder offen. Wird er gelöscht, verschwindet auch sein Haken. Die Reihenfolge der Liste darf sich ändern.
+- **Eingebundene Seiten:** Steht der Text eines Punktes auch in einer per `{{@…}}` eingebundenen Seite, ist der Punkt nicht abhakbar. So landet kein Haken beim falschen Punkt.
+- **Neue Checkliste je Veranstaltung:** über eine Bookstack-Seitenvorlage. Eine Seite, die aus einer Vorlage entsteht, startet ohne Haken. Im Editor gespeicherte Haken werden ignoriert.
+- **Export:** PDF, HTML und Text enthalten die Haken mit Name und Zeit, der Markdown-Export nicht. Die Versionsansicht zeigt keine Haken.
+- **Abschalten für eine Seite:** Schlagwort `Checkliste` mit dem Wert `aus`.
+
 ### Video-Konverter
 
 Alle 15 Minuten läuft ein Durchlauf:
@@ -217,6 +231,7 @@ Alle Daten liegen in `data/`. Gesichert werden müssen:
   docker compose exec -T bookstack_db sh -c 'mariadb-dump -u bookstack -p"$MYSQL_PASSWORD" --single-transaction --routines bookstack' > backup-$(date +%F).sql
   ```
 
+- **Datenbank und Checklisten:** Die Haken der Checklisten liegen in der Tabelle `hsbi_checklist_ticks` derselben Datenbank und sind im Dump enthalten. Beim Zurückspielen eines Dumps kommen sie mit.
 - **Uploads, Bilder und Anhänge:** `data/app/www/files/`, `data/app/www/images/` und `data/app/www/uploads/`
 - **`.env`**, vor allem `APP_KEY`, und `transcoder/transcoder.env`
 
@@ -257,6 +272,11 @@ Die Images sind bewusst auf die getesteten Versionen festgelegt, `BOOKSTACK_VERS
 | `HTTP_PORT` | nein | Port auf dem Host, Standard `8081` |
 | `TZ`, `PUID`, `PGID` | nein | Zeitzone und Benutzer-/Gruppen-ID für die Dateien in `data/` |
 | `BOOKSTACK_VERSION`, `MARIADB_VERSION` | nein | Image-Versionen (siehe Updates) |
+| `HSBI_CHECKLISTEN` | nein | `true` schaltet die interaktiven Checklisten ein, Standard `false` (siehe unten) |
+
+**`HSBI_CHECKLISTEN`:** Bei `false` oder fehlender Variable legt das Theme keine Tabelle und keine Routen an, Ansicht und Export bleiben unverändert. Mit `true` und `docker compose up -d bookstack` ist die Funktion aktiv, die Tabelle `hsbi_checklist_ticks` entsteht beim ersten Abhaken. Rechte, Ablage und Export stehen unter [Interaktive Checklisten](#interaktive-checklisten-optional).
+
+> **Achtung `config:cache`:** Das Theme liest den Schalter mit `env()`. Wer im Container `php artisan config:cache` ausführt, bekommt von `env()` danach nur noch `null`. Die Checklisten schalten sich dann **stillschweigend ab**, ohne Fehlermeldung. Den Cache mit `php artisan config:clear` leeren und den Container neu starten.
 
 ### Fest in `compose.yaml`
 
@@ -293,9 +313,10 @@ compose.yaml                 Dienste: bookstack, bookstack_db, transcoder (Profi
 .env.example                 Vorlage für .env (Geheimnisse, Adresse, Port)
 config/zz-hsbi.ini         PHP-Einstellungen (Uploadgröße)
 themes/hsbi-fb1/             Bookstack-Theme
-  functions.php              QR-Routen, Galerie-Logik, View-Block "QR-Etikett"
+  functions.php              QR-Routen, Galerie-Logik, View-Block "QR-Etikett", lädt lib/ bei HSBI_CHECKLISTEN=true
+  lib/                       Checklisten: Routen, Speicher (Tabelle hsbi_checklist_ticks), HTML-Einfügung
   layouts/parts/             Overrides: Farben/Schrift/Stylesheet, Logo im Kopf
-  hsbi/                      Eigene Vorlagen: Galerie, QR-Block, QR-Etikett
+  hsbi/                      Eigene Vorlagen: Galerie, QR-Block, QR-Etikett, Checklisten
   icons/print.svg            Zusätzliches Icon
   public/hsbi.css            Stylesheet (CD, Galerie, QR-Block)
   public/fonts/, public/img/ CD-Dateien (nicht im Repo, per Skript installiert)

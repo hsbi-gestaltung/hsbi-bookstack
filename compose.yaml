@@ -33,6 +33,8 @@ services:
       - APP_KEY=${APP_KEY:?APP_KEY fehlt in .env}
       - APP_LANG=de
       - APP_THEME=hsbi-fb1
+      # Interactive checklists in the theme (off by default, see README)
+      - HSBI_CHECKLISTEN=${HSBI_CHECKLISTEN:-false}
       # Upload limit in MB; must match upload_max_filesize in config/zz-hsbi.ini
       - FILE_UPLOAD_SIZE_LIMIT=2048
       # Also read our PHP settings from /hsbi-php (after the image's /config/php)

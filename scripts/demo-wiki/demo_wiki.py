@@ -66,7 +66,12 @@ def run(args) -> int:
         log("\nHinweis: Öffentlicher Zugriff ist aus. Gäste sehen auch die öffentlichen Bereiche nicht.\n"
             "Einschalten unter Einstellungen → Anpassung → Öffentlicher Zugriff.")
     log("\nPrüfung: " + ("alles wie erwartet." if ok else "ABWEICHUNGEN gefunden, siehe FEHLER."))
-    return 0 if ok else 1
+
+    from checklist_check import run_checklist_checks
+    log("\nCheckliste:")
+    _, chk_ok = run_checklist_checks(base, state, creds, api)
+    log("Checklisten-Prüfung: " + ("alles wie erwartet." if chk_ok else "ABWEICHUNGEN gefunden, siehe FEHLER."))
+    return 0 if ok and chk_ok else 1
 
 
 def main(argv=None) -> int:

@@ -6,6 +6,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from typing import NamedTuple
 
 from build import State
 from content import SHELVES, USERS
@@ -49,9 +50,24 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Response(NamedTuple):
+    status: int
+    headers: dict
+    body: bytes
+
+    @property
+    def text(self) -> str:
+        return self.body.decode("utf-8", "replace")
+
+    @property
+    def content_type(self) -> str:
+        return next((v for k, v in self.headers.items() if k.lower() == "content-type"), "")
+
+
 class WebSession:
     def __init__(self, base_url: str):
         self.base_url = base_url.rstrip("/")
+        self._csrf: str | None = None
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPCookieProcessor(self.jar), _NoRedirect())
@@ -70,6 +86,33 @@ class WebSession:
                                        "password": password}).encode()
         status, loc, _ = self._open("/login", form)
         return status in (302, 303) and not loc.rstrip("/").endswith("/login")
+
+    def request(self, method: str, path: str, fields: dict | None = None, csrf: bool = True) -> Response:
+        """Beliebige Anfrage mit Status, Kopfzeilen und Rohinhalt; Formularfelder und CSRF-Kopfzeile optional."""
+        headers = {"Accept": "application/json"}
+        data = None
+        if fields is not None:
+            data = urllib.parse.urlencode(fields).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        if csrf:
+            headers["X-CSRF-TOKEN"] = self.csrf()
+        req = urllib.request.Request(self.base_url + path, data=data, method=method, headers=headers)
+        try:
+            with self.opener.open(req, timeout=120) as r:
+                return Response(r.status, dict(r.headers), r.read())
+        except urllib.error.HTTPError as e:
+            return Response(e.code, dict(e.headers), e.read())
+
+    def csrf(self) -> str:
+        if self._csrf is None:
+            self._csrf = parse_csrf(self.text("/"))
+        return self._csrf
+
+    def post(self, path: str, fields: dict | None = None, csrf: bool = True) -> Response:
+        return self.request("POST", path, fields or {}, csrf)
+
+    def delete(self, path: str, fields: dict | None = None, csrf: bool = True) -> Response:
+        return self.request("DELETE", path, fields or {}, csrf)
 
     def visible(self, path: str) -> bool:
         status, _, _ = self._open(path)

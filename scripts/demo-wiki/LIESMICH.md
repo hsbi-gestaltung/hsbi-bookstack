@@ -46,6 +46,12 @@ Am Ende meldet sich das Skript als Gast und mit jedem Demo-Konto an und prüft f
 
 **Öffentlicher Zugriff:** Lässt sich nicht über die API schalten. Ist er aus, sehen Gäste gar nichts. Einschalten unter *Einstellungen → Anpassung → Öffentlicher Zugriff*.
 
+## Checklisten-Prüfung
+
+Nach der Zugriffsprüfung (auch bei `--nur-pruefen`) testet das Skript die interaktiven Checklisten auf `Infotag 14.03.2027 (Beispiel)` mit echten Web-Sitzungen von Jo WHK, Robin Lehrende, Kim Editor und Sam SHK: Abhaken, doppeltes Abhaken, unbekannter Punkt, fehlendes Kommentarrecht, unsichtbare Seite, fehlendes CSRF-Token, fremden Haken entfernen (mit und ohne Recht), HTML-, Text- und PDF-Export, Versionsansicht und Opt-out per Schlagwort `Checkliste`=`aus`. Es setzt dafür das Opt-out-Schlagwort kurz auf der Beispielseite und entfernt es wieder. Voraussetzung: Das Theme läuft mit `HSBI_CHECKLISTEN=true`. Die Prüfung räumt eigene Test-Haken zuerst auf und hinterlässt als Demo-Zustand zwei Haken von Jo WHK (Punkte „Beamer im Audimax aufbauen“ und „Kabel prüfen“). Ein zweiter Lauf ist deshalb gefahrlos.
+
+**Handgriff, den die API nicht kann:** Als Admin `Infotag – Vorlage (Beispiel)` öffnen, im Seitenmenü *Als Vorlage markieren* wählen und im Buch `Veranstaltungen (Beispiel)` unter *Bearbeiten* diese Seite als *Standardvorlage* setzen. Eine neue Seite im Buch hat dann dieselben Aufgaben, aber keine Haken.
+
 ## Tests
 
 ```bash

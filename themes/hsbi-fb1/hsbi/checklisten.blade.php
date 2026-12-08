@@ -16,6 +16,7 @@
             'userId'    => $hsbiChkIsGuest ? null : (int) user()->id,
             'url'       => url('/checkliste/' . $page->id . '/haken'),
             // Tickable keys come from the stored HTML (PageController@show replaced $page->html with the rendered one).
+            // Items the render hook left without key (include mismatch) have no data-hsbi-chk-key, so JS never enables them.
             'keys'      => hsbi_chk_keys((string) $page->getRawOriginal('html')),
         ];
     }

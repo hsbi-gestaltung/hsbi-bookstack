@@ -99,6 +99,42 @@ function hsbi_chk_keys(string $html): array
 }
 
 /**
+ * Number of task items per text hash.
+ *
+ * @return array<string, int>
+ */
+function hsbi_chk_hash_counts(string $html): array
+{
+    $counts = [];
+    foreach (hsbi_chk_keys($html) as $key) {
+        $hash = substr($key, 0, 40);
+        $counts[$hash] = ($counts[$hash] ?? 0) + 1;
+    }
+
+    return $counts;
+}
+
+/**
+ * Text hashes whose number of task items differs between stored and rendered HTML.
+ * Content from {{@include}} is not marked in the rendered HTML, so for these hashes the
+ * occurrence index cannot be mapped back to the stored items: they get no key (fail closed).
+ *
+ * @return list<string>
+ */
+function hsbi_chk_excluded_hashes(string $storedHtml, string $renderedHtml): array
+{
+    $stored = hsbi_chk_hash_counts($storedHtml);
+    $excluded = [];
+    foreach (hsbi_chk_hash_counts($renderedHtml) as $hash => $count) {
+        if (($stored[$hash] ?? 0) !== $count) {
+            $excluded[] = (string) $hash;
+        }
+    }
+
+    return $excluded;
+}
+
+/**
  * "✓ Name, 14.03.2027, 08:12" in Europe/Berlin. Missing user: "ehemaliges Konto".
  */
 function hsbi_chk_format_meta(?string $name, DateTimeInterface $at): string
@@ -112,15 +148,24 @@ function hsbi_chk_format_meta(?string $name, DateTimeInterface $at): string
 /**
  * Render ticks into the HTML.
  *
+ * Items whose text hash is in $excludedHashes get no key, tick or meta (stored checked is still cleared).
+ *
  * @param array<string, array{user_id: int, name: ?string, at: DateTimeInterface}> $ticks
+ * @param list<string> $excludedHashes
  */
-function hsbi_chk_apply(string $html, array $ticks): string
+function hsbi_chk_apply(string $html, array $ticks, array $excludedHashes = []): string
 {
+    $excluded = array_flip($excludedHashes);
     $doc = new HtmlDocument($html);
     $xpath = new DOMXPath($doc->getBody()->ownerDocument);
 
     foreach (hsbi_chk_task_items($doc->getBody()) as $key => $li) {
-        $li->setAttribute('data-hsbi-chk-key', $key);
+        $isExcluded = isset($excluded[substr($key, 0, 40)]);
+        if ($isExcluded) {
+            $li->removeAttribute('data-hsbi-chk-key');
+        } else {
+            $li->setAttribute('data-hsbi-chk-key', $key);
+        }
         $li->removeAttribute('data-hsbi-chk-user');
 
         // Drop stale meta spans of this item (not those of nested items).
@@ -151,7 +196,7 @@ function hsbi_chk_apply(string $html, array $ticks): string
         }
         $checkbox->removeAttribute('checked');
 
-        if (!isset($ticks[$key])) {
+        if ($isExcluded || !isset($ticks[$key])) {
             continue;
         }
         $tick = $ticks[$key];

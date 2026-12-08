@@ -75,3 +75,31 @@ function test_double_apply_is_stable() {
     hsbi_assert_same($once, $twice);
     hsbi_assert_same(hsbi_chk_keys(WYSIWYG), hsbi_chk_keys($twice));
 }
+function test_excluded_hash_gets_no_key_tick_or_meta() {
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
+    $beamer = sha1('beamer aufbauen');
+    $flyer = sha1('flyer auslegen');
+    $ticks = [
+        $beamer . '-0' => ['user_id' => 7, 'name' => 'Jo WHK', 'at' => $at],
+        $flyer . '-0' => ['user_id' => 7, 'name' => 'Jo WHK', 'at' => $at],
+    ];
+    // Applied twice: stale key/meta/checked from an earlier render must be removed as well.
+    $out = hsbi_chk_apply(hsbi_chk_apply(WYSIWYG, $ticks), $ticks, [$beamer]);
+    hsbi_assert_true(!str_contains($out, $beamer), 'excluded key must not appear');
+    hsbi_assert_same(1, substr_count($out, 'hsbi-chk-meta'));
+    hsbi_assert_same(1, substr_count($out, 'checked'));
+    hsbi_assert_same(1, substr_count($out, 'data-hsbi-chk-user'));
+    hsbi_assert_true(str_contains($out, 'data-hsbi-chk-key="' . $flyer . '-0"'));
+    hsbi_assert_true(str_contains($out, 'Flyer auslegen <span class="hsbi-chk-meta">'));
+}
+function test_excluded_hashes_from_include_mismatch() {
+    $x = '<li class="task-list-item"><input type="checkbox" disabled> X</li>';
+    $y = '<li class="task-list-item"><input type="checkbox" disabled> Y</li>';
+    $stored = '<p>{{@5#bkmrk-a}}</p><ul>' . $x . $y . '</ul>';
+    // Include before the native list brings another "X".
+    $rendered = '<ul>' . $x . '</ul><ul>' . $x . $y . '</ul>';
+    hsbi_assert_same([sha1('x')], hsbi_chk_excluded_hashes($stored, $rendered));
+    hsbi_assert_same([], hsbi_chk_excluded_hashes('<ul>' . $x . $y . '</ul>', '<ul>' . $x . $y . '</ul>'));
+    // Included item with a text that does not exist natively is excluded too.
+    hsbi_assert_same([sha1('y')], hsbi_chk_excluded_hashes('<ul>' . $x . '</ul>', '<ul>' . $x . $y . '</ul>'));
+}

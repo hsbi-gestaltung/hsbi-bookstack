@@ -4,7 +4,8 @@
  * HSBI FB1 theme – checklists: hooks and routes.
  *
  * Loaded from functions.php only when HSBI_CHECKLISTEN=true.
- * - PAGE_CONTENT_POST_RENDER renders stored ticks into the page HTML (view and exports).
+ * - PAGE_CONTENT_POST_RENDER renders stored ticks into the page HTML (view and exports). Task items
+ *   from {{@include}} are never keyed; same-text native items are left without key too (fail closed).
  * - POST/DELETE /checkliste/{pageId}/haken set and remove a tick (JSON, CSRF via web auth routes).
  * - hsbi/checklisten.blade.php makes the boxes clickable on the normal page view.
  *
@@ -115,7 +116,16 @@ Theme::listen(ThemeEvents::PAGE_CONTENT_POST_RENDER, function (string $html, Pag
         return null;
     }
 
-    return hsbi_chk_apply($html, hsbi_chk_ticks((int) $page->id));
+    // Keys are valid only where rendered and stored HTML agree. The stored HTML is the original
+    // DB value: exports render twice on the same model, so $page->html may already be rendered.
+    // Text hashes whose item count differs (e.g. same text pulled in via {{@include}}) get no key
+    // and no tick, so a tick never shows on, or is set via, the wrong item.
+    $stored = $page->getRawOriginal('html');
+    if (!is_string($stored)) {
+        $stored = (string) $page->getAttribute('html');
+    }
+
+    return hsbi_chk_apply($html, hsbi_chk_ticks((int) $page->id), hsbi_chk_excluded_hashes($stored, $html));
 });
 
 Theme::listen(ThemeEvents::THEME_REGISTER_VIEWS, function (ThemeViews $themeViews) {
@@ -133,7 +143,8 @@ Theme::listen(ThemeEvents::ROUTES_REGISTER_WEB_AUTH, function (Router $router) {
             return hsbi_chk_json(['message' => 'Keine Berechtigung zum Abhaken.'], 403);
         }
 
-        // Valid keys come from the stored HTML (items from {{@include}} are not tickable).
+        // Valid keys come from the stored HTML (no render() here, avoids hook recursion). Included items
+        // whose text also exists natively get no key in the view (see render hook), so they are not clickable.
         $key = hsbi_chk_request_key();
         if ($key === null || !in_array($key, hsbi_chk_keys($page->html ?? ''), true)) {
             return hsbi_chk_json(['message' => 'Diesen Punkt gibt es auf der Seite nicht.'], 422);

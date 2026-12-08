@@ -126,6 +126,11 @@ function hsbi_chk_apply(string $html, array $ticks): string
         // Drop stale meta spans of this item (not those of nested items).
         foreach (iterator_to_array($xpath->query('.//span[contains(concat(" ", normalize-space(@class), " "), " hsbi-chk-meta ")]', $li)) as $old) {
             if (hsbi_chk_owner_li($old) === $li) {
+                // Also drop the separator space we inserted before it (merged into the previous text node on re-parse).
+                $prev = $old->previousSibling;
+                if ($prev instanceof DOMText && str_ends_with($prev->data, ' ')) {
+                    $prev->data = substr($prev->data, 0, -1);
+                }
                 $old->parentNode->removeChild($old);
             }
         }
@@ -172,7 +177,8 @@ function hsbi_chk_apply(string $html, array $ticks): string
                 break;
             }
         }
-        // No separating space node: it would pile up on re-rendering; spacing is done in CSS.
+        // Separator outside the span, so plain-text/PDF exports without theme CSS stay readable.
+        $container->insertBefore($doc->createTextNode(' '), $nested);
         $container->insertBefore($meta, $nested);
     }
 

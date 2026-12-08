@@ -55,6 +55,7 @@ function test_meta_text_is_escaped() {
     $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
     $out = hsbi_chk_apply(WYSIWYG, [sha1('flyer auslegen') . '-0' => ['user_id' => 1, 'name' => '<b>X</b>', 'at' => $at]]);
     hsbi_assert_true(!str_contains($out, '<b>X</b>'));
+    hsbi_assert_true(str_contains($out, '&lt;b&gt;X&lt;/b&gt;'));
 }
 function test_keys_ignore_meta_span() {
     $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
@@ -62,4 +63,15 @@ function test_keys_ignore_meta_span() {
     $out = hsbi_chk_apply(WYSIWYG, $ticks);
     hsbi_assert_true(str_contains($out, 'hsbi-chk-meta'));
     hsbi_assert_same(hsbi_chk_keys(WYSIWYG), hsbi_chk_keys($out));
+}
+function test_double_apply_is_stable() {
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
+    $ticks = [sha1('flyer auslegen') . '-0' => ['user_id' => 7, 'name' => 'Jo WHK', 'at' => $at]];
+    $once = hsbi_chk_apply(WYSIWYG, $ticks);
+    $twice = hsbi_chk_apply($once, $ticks);
+    hsbi_assert_same(1, substr_count($twice, 'class="hsbi-chk-meta"'));
+    hsbi_assert_same(1, substr_count($twice, 'Flyer auslegen <span class="hsbi-chk-meta">'));
+    hsbi_assert_same(0, substr_count($twice, '  <span'));
+    hsbi_assert_same($once, $twice);
+    hsbi_assert_same(hsbi_chk_keys(WYSIWYG), hsbi_chk_keys($twice));
 }

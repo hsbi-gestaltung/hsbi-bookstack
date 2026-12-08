@@ -1,0 +1,65 @@
+<?php
+
+$lib = dirname(__DIR__, 2) . '/lib/checklisten_html.php';
+if (is_file($lib)) {
+    require_once $lib;
+}
+
+const WYSIWYG = '<ul><li class="task-list-item"><input type="checkbox" disabled="disabled" checked="checked">Beamer aufbauen</li><li class="task-list-item"><input type="checkbox" disabled="disabled">Flyer auslegen</li></ul>';
+const MARKDOWN = '<ul><li class="task-list-item"><p><input disabled="" type="checkbox"> Beamer aufbauen</p></li></ul>';
+
+function test_keys_are_stable_and_text_based() {
+    $k = hsbi_chk_keys(WYSIWYG);
+    hsbi_assert_same([sha1('beamer aufbauen') . '-0', sha1('flyer auslegen') . '-0'], $k);
+    hsbi_assert_same([sha1('beamer aufbauen') . '-0'], hsbi_chk_keys(MARKDOWN)); // beide Editoren gleich
+}
+function test_duplicate_text_gets_distinct_keys() {
+    $html = '<ul><li class="task-list-item"><input type="checkbox">Raum aufschließen</li><li class="task-list-item"><input type="checkbox">Raum  aufschließen </li></ul>';
+    hsbi_assert_same([sha1('raum aufschließen') . '-0', sha1('raum aufschließen') . '-1'], hsbi_chk_keys($html));
+}
+function test_nested_items_keyed_by_own_text() {
+    $html = '<ul><li class="task-list-item"><input type="checkbox">Aufbau<ul><li class="task-list-item"><input type="checkbox">Stühle</li></ul></li></ul>';
+    hsbi_assert_same([sha1('aufbau') . '-0', sha1('stühle') . '-0'], hsbi_chk_keys($html));
+}
+function test_formatting_does_not_change_key() {
+    $a = '<ul><li class="task-list-item"><input type="checkbox"><strong>Café</strong> &amp; <a href="/x">Flur</a></li></ul>';
+    hsbi_assert_same([sha1('café & flur') . '-0'], hsbi_chk_keys($a));
+}
+function test_plain_list_untouched() {
+    $html = '<ul><li>Normal</li></ul>' . WYSIWYG;
+    hsbi_assert_true(str_contains(hsbi_chk_apply($html, []), '<ul><li>Normal</li></ul>'));
+}
+function test_stored_checked_is_cleared_without_tick() {
+    $out = hsbi_chk_apply(WYSIWYG, []);
+    hsbi_assert_true(!str_contains($out, 'checked'));
+    hsbi_assert_true(str_contains($out, 'data-hsbi-chk-key="' . sha1('beamer aufbauen') . '-0"'));
+}
+function test_tick_sets_checked_and_meta() {
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC')); // 08:12 Berlin
+    $out = hsbi_chk_apply(WYSIWYG, [sha1('flyer auslegen') . '-0' => ['user_id' => 7, 'name' => 'Jo WHK', 'at' => $at]]);
+    hsbi_assert_true(str_contains($out, 'data-hsbi-chk-user="7"'));
+    hsbi_assert_true(str_contains($out, '<span class="hsbi-chk-meta">✓ Jo WHK, 14.03.2027, 08:12</span>'));
+    hsbi_assert_same(1, substr_count($out, 'checked'));
+}
+function test_missing_user_shows_former_account() {
+    hsbi_assert_same('✓ ehemaliges Konto, 14.03.2027, 08:12',
+        hsbi_chk_format_meta(null, new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'))));
+}
+function test_meta_goes_before_nested_list() {
+    $html = '<ul><li class="task-list-item"><input type="checkbox">Aufbau<ul><li class="task-list-item"><input type="checkbox">Stühle</li></ul></li></ul>';
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
+    $out = hsbi_chk_apply($html, [sha1('aufbau') . '-0' => ['user_id' => 1, 'name' => 'A', 'at' => $at]]);
+    hsbi_assert_true(strpos($out, 'hsbi-chk-meta') < strpos($out, 'Stühle'));
+}
+function test_meta_text_is_escaped() {
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
+    $out = hsbi_chk_apply(WYSIWYG, [sha1('flyer auslegen') . '-0' => ['user_id' => 1, 'name' => '<b>X</b>', 'at' => $at]]);
+    hsbi_assert_true(!str_contains($out, '<b>X</b>'));
+}
+function test_keys_ignore_meta_span() {
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
+    $ticks = [sha1('flyer auslegen') . '-0' => ['user_id' => 7, 'name' => 'Jo WHK', 'at' => $at]];
+    $out = hsbi_chk_apply(WYSIWYG, $ticks);
+    hsbi_assert_true(str_contains($out, 'hsbi-chk-meta'));
+    hsbi_assert_same(hsbi_chk_keys(WYSIWYG), hsbi_chk_keys($out));
+}

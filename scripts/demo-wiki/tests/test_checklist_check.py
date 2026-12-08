@@ -2,7 +2,7 @@ import io
 import unittest
 from contextlib import redirect_stdout
 
-from checklist_check import item_keys, print_table, summarize, ticked_users
+from checklist_check import item_keys, page_rendered, print_table, revision_clean, summarize, ticked_users
 
 HTML = (
     '<ul class="contains-task-list">'
@@ -34,6 +34,22 @@ class SummarizeTests(unittest.TestCase):
         self.assertTrue(out[1].startswith("whk-hakt-ab"))
         self.assertTrue(out[1].rstrip().endswith("ok"))
         self.assertTrue(out[2].rstrip().endswith("FEHLER"))
+
+
+class ControlTests(unittest.TestCase):
+    def test_page_rendered(self):
+        self.assertTrue(page_rendered(200, "<h1>T</h1><li class='task-list-item'>", "T"))
+        self.assertFalse(page_rendered(200, "", "T"))
+        self.assertFalse(page_rendered(404, "T task-list-item", "T"))
+
+    def test_revision_clean(self):
+        ok = '<li class="task-list-item">Beamer</li>'
+        self.assertTrue(revision_clean(200, ok, "Beamer"))
+        self.assertFalse(revision_clean(200, "", "Beamer"))
+        self.assertFalse(revision_clean(200, "<p>Beamer</p>", "Beamer"))
+        self.assertFalse(revision_clean(200, ok + '<span class="hsbi-chk-meta">x</span>', "Beamer"))
+        self.assertFalse(revision_clean(200, ok + ' data-hsbi-chk-key="x"', "Beamer"))
+        self.assertFalse(revision_clean(500, ok, "Beamer"))
 
 
 class ParseTests(unittest.TestCase):

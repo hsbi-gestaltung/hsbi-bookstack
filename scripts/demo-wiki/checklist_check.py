@@ -46,6 +46,17 @@ def ticked_users(html: str) -> dict[str, str]:
     return out
 
 
+def page_rendered(status: int, body: str, title: str) -> bool:
+    """Positivkontrolle: Seite wurde wirklich geliefert (200, Titel und Aufgabenliste im Text)."""
+    return status == 200 and title in body and "task-list-item" in body
+
+
+def revision_clean(status: int, body: str, item_text: str) -> bool:
+    """Versionsansicht zeigt die Aufgabenpunkte, aber weder Haken-Meta noch Kennungen."""
+    return (status == 200 and "task-list-item" in body and item_text in body
+            and '<span class="hsbi-chk-meta"' not in body and "data-hsbi-chk-key" not in body)
+
+
 def _json(resp) -> dict:
     try:
         return json.loads(resp.text)
@@ -88,8 +99,12 @@ def run_checklist_checks(base_url: str, state, creds: dict, api=None) -> tuple[l
         if not ok:
             details[name] = detail
 
+    def view_resp():
+        return robin.request("GET", page_path, csrf=False)
+
     def view() -> str:
-        return robin.text(page_path)
+        r = view_resp()
+        return r.text if r.status == 200 else ""
 
     def untick_all() -> None:
         for key in ticked_users(view()):
@@ -122,7 +137,8 @@ def run_checklist_checks(base_url: str, state, creds: dict, api=None) -> tuple[l
         rec("ohne-csrf", r.status == 419, f"{r.status} {r.text[:200]}")
 
         r = robin.delete(tick, {"key": k1})
-        gone = k1 not in ticked_users(view())
+        vr = view_resp()
+        gone = page_rendered(vr.status, vr.text, PAGE) and k1 not in ticked_users(vr.text)
         r2 = jo.post(tick, {"key": k1})
         rec("fremden-haken-entfernen", r.status == 200 and gone and r2.status == 200,
             f"delete {r.status} {r.text[:150]}, gone={gone}, retick {r2.status}")
@@ -136,9 +152,9 @@ def run_checklist_checks(base_url: str, state, creds: dict, api=None) -> tuple[l
 
         exp = f"{page_path}/export/"
         h = jo.request("GET", exp + "html", csrf=False)
-        rec("export-html", h.status == 200 and "Jo WHK" in h.text, f"{h.status}")
+        rec("export-html", h.status == 200 and "✓ Jo WHK," in h.text, f"{h.status}")
         t = jo.request("GET", exp + "plaintext", csrf=False)
-        rec("export-text", t.status == 200 and "Jo WHK" in t.text, f"{t.status}")
+        rec("export-text", t.status == 200 and "✓ Jo WHK," in t.text, f"{t.status}")
         p = jo.request("GET", exp + "pdf", csrf=False)
         # BookStack liefert PDFs als Download (octet-stream + .pdf-Dateiname); Magic-Bytes zählen
         disp = next((v for k, v in p.headers.items() if k.lower() == "content-disposition"), "")
@@ -148,22 +164,28 @@ def run_checklist_checks(base_url: str, state, creds: dict, api=None) -> tuple[l
 
         # Versionsansicht: braucht eine Version; bei Bedarf per unverändertem Speichern erzeugen
         rev_path = f"{page_path}/revisions"
-        revs = re.findall(r'/revisions/(\d+)', jo.text(rev_path))
+        def rev_ids() -> list[int]:
+            return sorted({int(i) for i in re.findall(r'/revisions/(\d+)', jo.text(rev_path))})
+
+        revs = rev_ids()
         if not revs:
             api.put(f"/pages/{page_id}", {"name": page["name"]})
-            revs = re.findall(r'/revisions/(\d+)', jo.text(rev_path))
+            revs = rev_ids()
         if revs:
-            v = jo.request("GET", f"{rev_path}/{revs[0]}", csrf=False)
-            rec("version-ohne-haken", v.status == 200 and '<span class="hsbi-chk-meta"' not in v.text
-                and "data-hsbi-chk-key" not in v.text, f"{v.status}")
+            newest = revs[-1]  # Versionsnummern wachsen; die höchste ist die jüngste
+            v = jo.request("GET", f"{rev_path}/{newest}", csrf=False)
+            rec("version-ohne-haken", revision_clean(v.status, v.text, "Beamer im Audimax aufbauen"),
+                f"Version {newest}: {v.status}, Aufgabenliste={'task-list-item' in v.text}")
         else:
             rec("version-ohne-haken", False, "keine Version gefunden")
 
         set_tags(orig_tags + [{"name": "Checkliste", "value": "aus"}])
-        o_html = view()
+        ov = view_resp()
         o = jo.post(tick, {"key": k1})
-        rec("opt-out", "data-hsbi-chk-key" not in o_html and o.status == 404,
-            f"keys im HTML: {'data-hsbi-chk-key' in o_html}, POST {o.status}")
+        # Seite muss weiter sichtbar sein (200, Titel, Aufgabenliste), nur ohne Kennungen
+        rec("opt-out", ov.status == 200 and PAGE in ov.text and "task-list-item" in ov.text
+            and "data-hsbi-chk-key" not in ov.text and o.status == 404,
+            f"Seite {ov.status}, Kennungen={'data-hsbi-chk-key' in ov.text}, POST {o.status}")
     finally:
         set_tags(orig_tags)
 

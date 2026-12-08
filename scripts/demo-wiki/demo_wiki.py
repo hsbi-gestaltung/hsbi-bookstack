@@ -69,7 +69,12 @@ def run(args) -> int:
 
     from checklist_check import run_checklist_checks
     log("\nCheckliste:")
-    _, chk_ok = run_checklist_checks(base, state, creds, api)
+    try:
+        _, chk_ok = run_checklist_checks(base, state, creds, api)
+    except (RuntimeError, ValueError, OSError, ApiError) as e:
+        # Erwartbare Fehler (Funktion aus, Anmeldung, Netz): Meldung ohne Traceback, Zugriffsprüfung bleibt gültig.
+        log(f"Checklisten-Prüfung FEHLER: {e} (ist HSBI_CHECKLISTEN aktiv?)")
+        return 1
     log("Checklisten-Prüfung: " + ("alles wie erwartet." if chk_ok else "ABWEICHUNGEN gefunden, siehe FEHLER."))
     return 0 if ok and chk_ok else 1
 
@@ -79,7 +84,7 @@ def main(argv=None) -> int:
     ap.add_argument("--nur-struktur", action="store_true",
                     help="nur Regale, Bücher, leere interne Kapitel, Rollen und Rechte")
     ap.add_argument("--reset", action="store_true", help="alle vom Skript angelegten Objekte entfernen")
-    ap.add_argument("--nur-pruefen", action="store_true", help="nur die Zugriffsprüfung ausführen")
+    ap.add_argument("--nur-pruefen", action="store_true", help="nur prüfen: Zugriffs- und Checklisten-Prüfung (schreibt Haken und kurz ein Schlagwort)")
     ap.add_argument("--fonts", help="Ordner mit HSBILausanne-300.otf/-600.otf für die Demo-Medien")
     ap.add_argument("--env", default=str(HERE / ".env"), help="Pfad zur .env (Standard: neben dem Skript)")
     args = ap.parse_args(argv)

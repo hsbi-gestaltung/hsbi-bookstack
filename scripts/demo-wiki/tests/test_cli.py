@@ -29,6 +29,36 @@ class CliTests(unittest.TestCase):
             self.assertIn("Fehler", buf.getvalue())
             self.assertNotIn("Traceback", buf.getvalue())
 
+    def test_checklist_error_exit_1_keeps_access_result(self):
+        import io
+        from contextlib import redirect_stdout
+        from unittest import mock
+        sys.path.insert(0, str(HERE))
+        import check
+        import checklist_check
+        import demo_wiki
+        args = demo_wiki.argparse.Namespace(env="x", reset=False, nur_pruefen=True)
+        env = {"BOOKSTACK_URL": "http://x", "BOOKSTACK_TOKEN_ID": "i", "BOOKSTACK_TOKEN_SECRET": "s"}
+        api = mock.Mock()
+        api.get.return_value = {"version": "v"}
+        import tempfile
+        tmp = Path(tempfile.mkdtemp())
+        buf = io.StringIO()
+        with mock.patch.object(demo_wiki, "STATE_FILE", tmp / "state.json"), \
+                mock.patch.object(demo_wiki, "CREDS_FILE", tmp / "creds.json"), \
+                mock.patch.object(demo_wiki, "load_env", return_value=env), \
+                mock.patch.object(demo_wiki, "Api", return_value=api), \
+                mock.patch.object(check, "run_checks", return_value=([], True)), \
+                mock.patch.object(check, "print_table", return_value=True), \
+                mock.patch.object(checklist_check, "run_checklist_checks",
+                                  side_effect=RuntimeError("Anmeldung als Jo WHK fehlgeschlagen")), \
+                redirect_stdout(buf):
+            self.assertEqual(demo_wiki.run(args), 1)
+        out = buf.getvalue()
+        self.assertIn("Prüfung: alles wie erwartet.", out)
+        self.assertIn("Checklisten-Prüfung FEHLER: Anmeldung als Jo WHK fehlgeschlagen (ist HSBI_CHECKLISTEN aktiv?)", out)
+        self.assertNotIn("Traceback", out)
+
     def test_cli_help(self):
         r = subprocess.run([sys.executable, str(HERE / "demo_wiki.py"), "--help"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)

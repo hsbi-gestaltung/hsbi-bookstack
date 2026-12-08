@@ -16,7 +16,7 @@ Benötigt: Python 3 (nur Standardbibliothek). Für Demo-Videos und PDFs außerde
 ```bash
 python3 demo_wiki.py                       # alles anlegen und prüfen
 python3 demo_wiki.py --fonts ../../../Tutorial/assets   # Medien in der Hausschrift (HSBILausanne-300/-600.otf)
-python3 demo_wiki.py --nur-pruefen         # nur die Zugriffsprüfung
+python3 demo_wiki.py --nur-pruefen         # nur prüfen (Zugriff und Checklisten, schreibt dabei Haken)
 python3 demo_wiki.py --nur-struktur        # nur Regale, Bücher, leere interne Kapitel, Rollen, Rechte
 python3 demo_wiki.py --reset               # alles vom Skript Angelegte wieder entfernen
 ```
@@ -53,7 +53,9 @@ Am Ende meldet sich das Skript als Gast und mit jedem Demo-Konto an und prüft f
 
 ## Checklisten-Prüfung
 
-Nach der Zugriffsprüfung (auch bei `--nur-pruefen`) testet das Skript die interaktiven Checklisten auf `Infotag 14.03.2027 (Beispiel)` mit echten Web-Sitzungen von Jo WHK, Robin Lehrende, Kim Editor und Sam SHK: Abhaken, doppeltes Abhaken, unbekannter Punkt, fehlendes Kommentarrecht, unsichtbare Seite, fehlendes CSRF-Token, fremden Haken entfernen (mit und ohne Recht), HTML-, Text- und PDF-Export, Versionsansicht und Opt-out per Schlagwort `Checkliste`=`aus`. Es setzt dafür das Opt-out-Schlagwort kurz auf der Beispielseite und entfernt es wieder. Voraussetzung: Das Theme läuft mit `HSBI_CHECKLISTEN=true` (Schalter in `.env` bzw. `compose.yaml` der Bookstack-Installation, siehe README). Nur diese Prüfung: `python3 demo_wiki.py --nur-pruefen`. Die Prüfung räumt eigene Test-Haken zuerst auf und hinterlässt als Demo-Zustand zwei Haken von Jo WHK (Punkte „Beamer im Audimax aufbauen“ und „Kabel prüfen“). Ein zweiter Lauf ist deshalb gefahrlos.
+Nach der Zugriffsprüfung (auch bei `--nur-pruefen`) testet das Skript die interaktiven Checklisten auf `Infotag 14.03.2027 (Beispiel)` mit echten Web-Sitzungen von Jo WHK, Robin Lehrende, Kim Editor und Sam SHK: Abhaken, doppeltes Abhaken, unbekannter Punkt, fehlendes Kommentarrecht, unsichtbare Seite, fehlendes CSRF-Token, fremden Haken entfernen (mit und ohne Recht), HTML-, Text- und PDF-Export, Versionsansicht und Opt-out per Schlagwort `Checkliste`=`aus`. Es setzt dafür das Opt-out-Schlagwort kurz auf der Beispielseite und entfernt es wieder. Voraussetzung: Das Theme läuft mit `HSBI_CHECKLISTEN=true`. Der Schalter gehört in die `.env` im Wurzelordner dieses Repositorys (neben `compose.yaml`), danach `docker compose up -d bookstack`. Die `compose.yaml` dieses Repositorys setzt die Variable immer (Standard `false`), ein Eintrag in Bookstacks eigener `.env` unter `data/app/www/.env` wird deshalb ignoriert. Ist die Funktion aus, meldet das Skript `Checklisten-Prüfung FEHLER: … (ist HSBI_CHECKLISTEN aktiv?)` und endet mit Exitcode 1, die Tabelle der Zugriffsprüfung steht trotzdem darüber.
+
+**`--nur-pruefen` schreibt auch:** Die Checklisten-Prüfung setzt und entfernt Haken und setzt kurz das Schlagwort `Checkliste`=`aus` auf der Beispielseite. Das Setzen und Entfernen des Schlagworts kann eine neue Version der Seite erzeugen. Die Prüfung räumt eigene Test-Haken zuerst auf und hinterlässt als Demo-Zustand zwei Haken von Jo WHK (Punkte „Beamer im Audimax aufbauen“ und „Kabel prüfen“). Ein zweiter Lauf ist deshalb gefahrlos.
 
 **Handgriff, den die API nicht kann:** Als Admin `Infotag – Vorlage (Beispiel)` öffnen, im Seitenmenü *Als Vorlage markieren* wählen und im Buch `Veranstaltungen (Beispiel)` unter *Bearbeiten* diese Seite als *Standardvorlage* setzen. Eine neue Seite im Buch hat dann dieselben Aufgaben, aber keine Haken.
 

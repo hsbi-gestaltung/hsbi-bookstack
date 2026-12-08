@@ -170,13 +170,13 @@ Die Adresse im QR-Code kommt aus `APP_URL`. Etiketten deshalb erst drucken, wenn
 
 Aufgabenlisten, die im Editor als Aufgabenliste (Kontrollkästchen) angelegt sind, lassen sich auf der Seite abhaken. Neben dem Punkt erscheinen Name und Zeit der Person, die ihn abgehakt hat. Gedacht ist das z. B. für den Aufbau bei Veranstaltungen. Die Funktion ist standardmäßig **aus** (siehe [Konfiguration](#konfiguration)).
 
-- **Wer abhaken darf:** Wer die Seite sehen kann **und** in der Rolle das Recht *Kommentare erstellen* hat. Das Recht gilt für die ganze Rolle, wer abhaken darf, darf also auch kommentieren. Alle anderen sehen die Haken nur.
+- **Wer abhaken darf:** Wer die Seite sehen kann **und** in der Rolle das Recht *Kommentare erstellen* hat. Das Recht gilt für die ganze Rolle, wer abhaken darf, darf also auch kommentieren. Alle anderen sehen die Haken nur. Gäste (nicht angemeldet) können nie abhaken, auch wenn die Rolle *Public* *Kommentare erstellen* hat. Sie teilen sich ein Konto, ein Haken ließe sich keiner Person zuordnen.
 - **Wer einen Haken entfernen darf:** die Person, die ihn gesetzt hat, und jeder mit Bearbeitungsrecht an der Seite.
-- **Ablage:** Die Haken stehen nicht in der Seite, sondern in der Tabelle `hsbi_checklist_ticks` in der Bookstack-Datenbank. Die Tabelle wird beim ersten Abhaken angelegt, ohne Bookstack-Migration, und ist im normalen Datenbank-Dump enthalten.
-- **Ein Punkt ist sein Text:** Ein Punkt wird über seinen Wortlaut erkannt. Wird er umformuliert, ist der Haken weg und der Punkt wieder offen. Wird er gelöscht, verschwindet auch sein Haken. Die Reihenfolge der Liste darf sich ändern.
+- **Ablage:** Die Haken stehen nicht in der Seite, sondern in der Tabelle `hsbi_checklist_ticks` in der Bookstack-Datenbank. Die Tabelle wird beim ersten Abhaken angelegt, ohne Bookstack-Migration, und ist im normalen Datenbank-Dump enthalten. Wird eine Seite endgültig gelöscht (Papierkorb geleert), bleiben ihre Haken als Zeilen mit Benutzer-ID und Zeit in der Tabelle stehen. Sie werden nirgends mehr angezeigt, aber nicht automatisch aufgeräumt.
+- **Ein Punkt ist sein Text:** Ein Punkt wird über seinen Wortlaut erkannt, bei Unterpunkten zusammen mit dem Wortlaut der übergeordneten Punkte. Wird er (oder ein übergeordneter Punkt) umformuliert, ist der Haken weg und der Punkt wieder offen. Punkte mit unterschiedlichem Wortlaut dürfen umsortiert werden. **Ausnahme gleicher Wortlaut:** Stehen mehrere Punkte mit demselben Text auf derselben Ebene unter demselben übergeordneten Punkt (bzw. mehrfach auf oberster Ebene), unterscheidet sie nur ihre Reihenfolge. Ein Haken folgt dann der Position: Wird der erste von zwei gleichen Punkten gelöscht oder werden sie vertauscht, steht der Haken beim anderen.
 - **Eingebundene Seiten:** Steht der Text eines Punktes auch in einer per `{{@…}}` eingebundenen Seite, ist der Punkt nicht abhakbar. So landet kein Haken beim falschen Punkt.
 - **Neue Checkliste je Veranstaltung:** über eine Bookstack-Seitenvorlage. Eine Seite, die aus einer Vorlage entsteht, startet ohne Haken. Im Editor gespeicherte Haken werden ignoriert.
-- **Export:** PDF, HTML und Text enthalten die Haken mit Name und Zeit, der Markdown-Export nicht. Die Versionsansicht zeigt keine Haken.
+- **Export:** PDF, HTML und Text enthalten die Haken mit Name und Zeit, der Markdown-Export nicht. Auch der ZIP-Export (für den Import in ein anderes Wiki) und das Feld `html` beim Lesen einer Seite über die API enthalten keine Haken. Die Versionsansicht zeigt keine Haken.
 - **Abschalten für eine Seite:** Schlagwort `Checkliste` mit dem Wert `aus`.
 
 ### Video-Konverter
@@ -274,7 +274,7 @@ Die Images sind bewusst auf die getesteten Versionen festgelegt, `BOOKSTACK_VERS
 | `BOOKSTACK_VERSION`, `MARIADB_VERSION` | nein | Image-Versionen (siehe Updates) |
 | `HSBI_CHECKLISTEN` | nein | `true` schaltet die interaktiven Checklisten ein, Standard `false` (siehe unten) |
 
-**`HSBI_CHECKLISTEN`:** Bei `false` oder fehlender Variable legt das Theme keine Tabelle und keine Routen an, Ansicht und Export bleiben unverändert. Mit `true` und `docker compose up -d bookstack` ist die Funktion aktiv, die Tabelle `hsbi_checklist_ticks` entsteht beim ersten Abhaken. Rechte, Ablage und Export stehen unter [Interaktive Checklisten](#interaktive-checklisten-optional).
+**`HSBI_CHECKLISTEN`:** Bei `false` oder fehlender Variable legt das Theme keine Tabelle und keine Routen an, Ansicht und Export bleiben unverändert. Mit `true` und `docker compose up -d bookstack` ist die Funktion aktiv, die Tabelle `hsbi_checklist_ticks` entsteht beim ersten Abhaken. Ausnahme: Der Theme-Test `scripts/theme-test.sh --app tests/theme/ChecklistenStoreTest.php` legt die Tabelle in der Datenbank an, gegen die er läuft, auch wenn der Schalter aus ist. Rechte, Ablage und Export stehen unter [Interaktive Checklisten](#interaktive-checklisten-optional).
 
 > **Achtung `config:cache`:** Das Theme liest den Schalter mit `env()`. Wer im Container `php artisan config:cache` ausführt, bekommt von `env()` danach nur noch `null`. Die Checklisten schalten sich dann **stillschweigend ab**, ohne Fehlermeldung. Den Cache mit `php artisan config:clear` leeren und den Container neu starten.
 

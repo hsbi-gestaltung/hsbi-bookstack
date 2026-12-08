@@ -5,7 +5,9 @@
  *
  * Loaded from functions.php only when HSBI_CHECKLISTEN=true.
  * - PAGE_CONTENT_POST_RENDER renders stored ticks into the page HTML (view and exports). Task items
- *   from {{@include}} are never keyed; same-text native items are left without key too (fail closed).
+ *   from {{@include}} are never keyed; same-path native items are left without key too (fail closed).
+ *   Not applied to revisions, the API page read (PageApiController) or ZIP exports (raw content for
+ *   re-import), nor without page-view permission.
  * - POST/DELETE /checkliste/{pageId}/haken set and remove a tick (JSON, CSRF via web auth routes).
  * - hsbi/checklisten.blade.php makes the boxes clickable on the normal page view.
  *
@@ -19,10 +21,17 @@
 require_once __DIR__ . '/checklisten_html.php';
 require_once __DIR__ . '/checklisten_store.php';
 
+use BookStack\Entities\Controllers\PageApiController;
 use BookStack\Entities\Controllers\PageController;
 use BookStack\Entities\Controllers\PageRevisionController;
 use BookStack\Entities\Models\Page;
 use BookStack\Entities\Queries\PageQueries;
+use BookStack\Exports\Controllers\BookExportApiController;
+use BookStack\Exports\Controllers\BookExportController;
+use BookStack\Exports\Controllers\ChapterExportApiController;
+use BookStack\Exports\Controllers\ChapterExportController;
+use BookStack\Exports\Controllers\PageExportApiController;
+use BookStack\Exports\Controllers\PageExportController;
 use BookStack\Facades\Theme;
 use BookStack\Permissions\Permission;
 use BookStack\Theming\ThemeEvents;
@@ -106,9 +115,26 @@ Theme::listen(ThemeEvents::PAGE_CONTENT_POST_RENDER, function (string $html, Pag
         return null;
     }
 
-    // Revisions show the content of that time, without today's ticks.
+    // Revisions show the content of that time, without today's ticks. The API page read returns
+    // content, not the view. ZIP exports carry content for re-import: no ticks or attributes there.
     $route = $request->route();
-    if ($route && $route->getControllerClass() === PageRevisionController::class) {
+    if ($route) {
+        $controller = $route->getControllerClass();
+        $method = $route->getActionMethod();
+        if ($controller === PageRevisionController::class || $controller === PageApiController::class) {
+            return null;
+        }
+        $zipControllers = [
+            PageExportController::class, ChapterExportController::class, BookExportController::class,
+            PageExportApiController::class, ChapterExportApiController::class, BookExportApiController::class,
+        ];
+        if (in_array($controller, $zipControllers, true) && in_array($method, ['zip', 'exportZip'], true)) {
+            return null;
+        }
+    }
+
+    // Some paths (e.g. a page set as custom homepage) render without the visibility scope.
+    if (!userCan(Permission::PageView, $page)) {
         return null;
     }
 
@@ -118,7 +144,7 @@ Theme::listen(ThemeEvents::PAGE_CONTENT_POST_RENDER, function (string $html, Pag
 
     // Keys are valid only where rendered and stored HTML agree. The stored HTML is the original
     // DB value: exports render twice on the same model, so $page->html may already be rendered.
-    // Text hashes whose item count differs (e.g. same text pulled in via {{@include}}) get no key
+    // Path hashes whose item count differs (e.g. same text pulled in via {{@include}}) get no key
     // and no tick, so a tick never shows on, or is set via, the wrong item.
     $stored = $page->getRawOriginal('html');
     if (!is_string($stored)) {
@@ -144,7 +170,7 @@ Theme::listen(ThemeEvents::ROUTES_REGISTER_WEB_AUTH, function (Router $router) {
         }
 
         // Valid keys come from the stored HTML (no render() here, avoids hook recursion). Included items
-        // whose text also exists natively get no key in the view (see render hook), so they are not clickable.
+        // whose path also exists natively get no key in the view (see render hook), so they are not clickable.
         $key = hsbi_chk_request_key();
         if ($key === null || !in_array($key, hsbi_chk_keys($page->html ?? ''), true)) {
             return hsbi_chk_json(['message' => 'Diesen Punkt gibt es auf der Seite nicht.'], 422);

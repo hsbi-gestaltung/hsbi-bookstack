@@ -17,9 +17,31 @@ function test_duplicate_text_gets_distinct_keys() {
     $html = '<ul><li class="task-list-item"><input type="checkbox">Raum aufschließen</li><li class="task-list-item"><input type="checkbox">Raum  aufschließen </li></ul>';
     hsbi_assert_same([sha1('raum aufschließen') . '-0', sha1('raum aufschließen') . '-1'], hsbi_chk_keys($html));
 }
-function test_nested_items_keyed_by_own_text() {
+function test_nested_items_keyed_by_path() {
     $html = '<ul><li class="task-list-item"><input type="checkbox">Aufbau<ul><li class="task-list-item"><input type="checkbox">Stühle</li></ul></li></ul>';
-    hsbi_assert_same([sha1('aufbau') . '-0', sha1('stühle') . '-0'], hsbi_chk_keys($html));
+    hsbi_assert_same([sha1('aufbau') . '-0', sha1("aufbau\nstühle") . '-0'], hsbi_chk_keys($html));
+}
+function test_same_text_under_different_parents() {
+    $kabel = '<ul><li class="task-list-item"><input type="checkbox">Kabel prüfen</li></ul>';
+    $beamer = '<li class="task-list-item"><input type="checkbox">Beamer' . $kabel . '</li>';
+    $mikro = '<li class="task-list-item"><input type="checkbox">Mikrofon' . $kabel . '</li>';
+    $kBeamer = sha1("beamer\nkabel prüfen") . '-0';
+    $kMikro = sha1("mikrofon\nkabel prüfen") . '-0';
+    hsbi_assert_same([sha1('beamer') . '-0', $kBeamer, sha1('mikrofon') . '-0', $kMikro], hsbi_chk_keys('<ul>' . $beamer . $mikro . '</ul>'));
+
+    // Tick on "Kabel prüfen" under Beamer; Beamer is deleted: the tick must not move to Mikrofon.
+    $at = new DateTimeImmutable('2027-03-14 07:12:00', new DateTimeZone('UTC'));
+    $out = hsbi_chk_apply('<ul>' . $mikro . '</ul>', [$kBeamer => ['user_id' => 7, 'name' => 'Jo WHK', 'at' => $at]]);
+    hsbi_assert_true(!str_contains($out, 'checked'));
+    hsbi_assert_true(!str_contains($out, 'hsbi-chk-meta'));
+    hsbi_assert_true(str_contains($out, 'data-hsbi-chk-key="' . $kMikro . '"'));
+}
+function test_non_task_li_loses_chk_attributes() {
+    $html = '<ul><li data-hsbi-chk-key="' . sha1('x') . '-0" data-hsbi-chk-user="3">Normal</li></ul>' . WYSIWYG;
+    $out = hsbi_chk_apply($html, []);
+    hsbi_assert_true(str_contains($out, '<li>Normal</li>'));
+    hsbi_assert_same(2, substr_count($out, 'data-hsbi-chk-key'));
+    hsbi_assert_true(!str_contains($out, 'data-hsbi-chk-user'));
 }
 function test_formatting_does_not_change_key() {
     $a = '<ul><li class="task-list-item"><input type="checkbox"><strong>Café</strong> &amp; <a href="/x">Flur</a></li></ul>';

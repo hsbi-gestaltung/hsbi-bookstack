@@ -160,7 +160,7 @@
         });
     }
 
-    root.querySelectorAll('li[data-hsbi-chk-key]').forEach(function (li) {
+    root.querySelectorAll('li.task-list-item[data-hsbi-chk-key]').forEach(function (li) {
         var box = ownBox(li);
         if (!box) return;
         refresh(li);

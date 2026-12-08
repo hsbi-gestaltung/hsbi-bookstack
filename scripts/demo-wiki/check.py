@@ -15,10 +15,12 @@ ACCESS = {
     "SHK": {"SHK", "WHK", "Editor", "Admin"},
     "WHK": {"WHK", "Editor", "Admin"},
     "Aushilfe": {"Aushilfe", "Editor", "Admin"},
-    "shelf": {"SHK", "WHK", "Aushilfe", "Editor", "Admin"},
+    "Veranstaltungen": {"Angestellte", "Lehrende", "WHK", "Editor", "Admin"},
+    "shelf": {"SHK", "WHK", "Aushilfe", "Angestellte", "Lehrende", "Editor", "Admin"},
 }
 # eindeutiger Seitentitel je internem Buch für die Suchprobe
-SEARCH_MARKER = {"SHK": "Redaktionsablauf", "WHK": "Lehrunterstützung", "Aushilfe": "Eventfotografie"}
+SEARCH_MARKER = {"SHK": "Redaktionsablauf", "WHK": "Lehrunterstützung", "Aushilfe": "Eventfotografie",
+                 "Veranstaltungen": "Infotag"}
 PUBLIC_PROBE = "Objektwerkstatt"
 
 

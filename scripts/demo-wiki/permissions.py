@@ -14,8 +14,10 @@ BUILTIN = ("Admin", "Editor", "Viewer", "Dienstkonto Video-Konverter")
 CONVERTER = "Dienstkonto Video-Konverter"
 
 # internes Buch → Rollen, die es lesen dürfen
-READERS = {"SHK": ["SHK", "WHK"], "WHK": ["WHK"], "Aushilfe": ["Aushilfe"]}
-SHELF_READERS = ["SHK", "WHK", "Aushilfe", "Editor"]
+READERS = {"SHK": ["SHK", "WHK"], "WHK": ["WHK"], "Aushilfe": ["Aushilfe"], "Veranstaltungen": ["WHK"]}
+SHELF_READERS = ["SHK", "WHK", "Aushilfe", "Angestellte", "Lehrende", "Editor"]
+# internes Buch → Rollen, die zusätzlich anlegen und bearbeiten dürfen
+WRITERS = {"Veranstaltungen": ["Angestellte", "Lehrende"]}
 
 CLOSED = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
 
@@ -33,7 +35,11 @@ def ensure_roles(api, state: State) -> dict[str, int]:
     for r in ROLES:
         name = r["display_name"]
         obj = ensure(api, state, "/roles", f"role:{name}", {"display_name": name},
-                     {"display_name": name, "description": r["description"], "permissions": []})
+                     {"display_name": name, "description": r["description"],
+                      "permissions": list(r["permissions"])})
+        if set(obj.get("permissions", [])) != set(r["permissions"]):
+            # eigene, schon vorhandene Rolle: Rechte nachziehen (fremde Rollen erreicht ensure() nie)
+            api.put(f"/roles/{obj['id']}", {"permissions": list(r["permissions"])})
         roles[name] = obj["id"]
     return roles
 
@@ -71,7 +77,8 @@ def ensure_users(api, state: State, roles: dict[str, int], creds_path: Path) -> 
 
 
 def internal_permissions(book_role: str, roles: dict[str, int]) -> dict:
-    perms = [_perm(roles[r], view=True) for r in READERS[book_role]]
+    perms = [_perm(roles[r], True, True, True) for r in WRITERS.get(book_role, [])]
+    perms += [_perm(roles[r], view=True) for r in READERS[book_role]]
     perms.append(_perm(roles["Editor"], True, True, True, True))
     perms.append(_perm(roles[CONVERTER], view=True, update=True))
     return {"fallback_permissions": dict(CLOSED), "role_permissions": perms}

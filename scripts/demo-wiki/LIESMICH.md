@@ -37,6 +37,8 @@ Die Zugangsdaten stehen nach dem Lauf in `demo-creds.json` (nicht eingecheckt, n
 | Sam SHK | Viewer, SHK | Buch SHK |
 | Jo WHK | Viewer, WHK | Bücher SHK und WHK |
 | Luca Aushilfe | Viewer, Aushilfe | Buch Aushilfen |
+| Alex Angestellte | Viewer, Angestellte | Buch Veranstaltungen (Beispiel), darf dort bearbeiten |
+| Robin Lehrende | Viewer, Lehrende | Buch Veranstaltungen (Beispiel), darf dort bearbeiten |
 
 ## Prüfung
 

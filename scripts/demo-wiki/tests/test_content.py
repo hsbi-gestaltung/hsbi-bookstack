@@ -95,9 +95,10 @@ class ContentTests(unittest.TestCase):
     def test_internal_books(self):
         org = shelf("Organisation")
         self.assertTrue(org.internal)
-        self.assertEqual([b.name for b in org.books], ["SHK", "WHK", "Aushilfen"])
+        self.assertEqual([b.name for b in org.books], ["SHK", "WHK", "Aushilfen", "Veranstaltungen (Beispiel)"])
         self.assertEqual({b.name: b.internal for b in org.books},
-                         {"SHK": "SHK", "WHK": "WHK", "Aushilfen": "Aushilfe"})
+                         {"SHK": "SHK", "WHK": "WHK", "Aushilfen": "Aushilfe",
+                          "Veranstaltungen (Beispiel)": "Veranstaltungen"})
         self.assertEqual([c.name for c in book("SHK").chapters],
                          ["Einarbeitung", "Arbeitszeiterfassung", "Übergabe", "Abläufe", "Zugänge",
                           "Team Öffentlichkeitsarbeit"])
@@ -127,7 +128,15 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(p.media, ["orga-checkliste-pdf"])
 
     def test_roles_exact(self):
-        self.assertEqual({r["display_name"] for r in C.ROLES}, {"SHK", "WHK", "Aushilfe"})
+        self.assertEqual({r["display_name"] for r in C.ROLES},
+                         {"SHK", "WHK", "Aushilfe", "Angestellte", "Lehrende"})
+        perms = {r["display_name"]: sorted(r["permissions"]) for r in C.ROLES}
+        for n in ("SHK", "WHK", "Aushilfe"):
+            self.assertEqual(perms[n], ["comment-create-all"])
+        for n in ("Angestellte", "Lehrende"):
+            self.assertEqual(perms[n], ["comment-create-all", "templates-manage"])
+        for r in C.ROLES:
+            self.assertIn("Admin", r["description"])
 
     def test_users_beispiel_test(self):
         self.assertEqual({u["name"]: tuple(u["roles"]) for u in C.USERS}, {
@@ -135,9 +144,26 @@ class ContentTests(unittest.TestCase):
             "Sam SHK": ("Viewer", "SHK"),
             "Jo WHK": ("Viewer", "WHK"),
             "Luca Aushilfe": ("Viewer", "Aushilfe"),
+            "Alex Angestellte": ("Viewer", "Angestellte"),
+            "Robin Lehrende": ("Viewer", "Lehrende"),
         })
         for u in C.USERS:
             self.assertTrue(u["email"].endswith("@beispiel.test"))
+
+    def test_veranstaltungen_book(self):
+        org = shelf("Organisation")
+        b = book("Veranstaltungen (Beispiel)")
+        self.assertIn(b, org.books)
+        names = [p.name for p in all_pages(b)]
+        self.assertEqual(names, ["Infotag – Vorlage (Beispiel)", "Infotag 14.03.2027 (Beispiel)"])
+        for pg_ in all_pages(b):
+            self.assertEqual(pg_.html.count('class="task-list-item"'), 6)
+            self.assertNotIn("checked", pg_.html)
+            self.assertIn("Beispiel", pg_.html)
+        texts = re.findall(r'<input[^>]*>([^<]+)', next(all_pages(b)).html)
+        self.assertEqual(len(texts), len(set(texts)) + 1)  # genau ein Duplikat (Raum aufschließen)
+        self.assertIn("<ul><li class=\"task-list-item\"><input type=\"checkbox\" disabled=\"disabled\">",
+                      next(all_pages(b)).html)
 
     def test_no_secrets_in_content(self):
         for s in C.SHELVES:

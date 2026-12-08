@@ -6,13 +6,14 @@ from pathlib import Path
 
 import content as C
 from bsapi import ConfigError
-from build import State, build
+from build import OwnershipError, State, build
 from permissions import (apply_permissions, ensure_roles, ensure_users, internal_permissions,
                          shelf_permissions)
 from tests.fake_api import FakeApi
 
 ROLE_IDS = {"Admin": 1, "Editor": 2, "Viewer": 3, "Public": 4, "Dienstkonto Video-Konverter": 5,
-            "SHK": 11, "WHK": 12, "Aushilfe": 13}
+            "SHK": 11, "WHK": 12, "Aushilfe": 13, "Angestellte": 14, "Lehrende": 15}
+RW = {"view": True, "create": True, "update": True, "delete": False}
 ALL = {"view": True, "create": True, "update": True, "delete": True}
 READ = {"view": True, "create": False, "update": False, "delete": False}
 CONV = {"view": True, "create": False, "update": True, "delete": False}
@@ -40,10 +41,22 @@ class PayloadTests(unittest.TestCase):
         for r in ("SHK", "WHK", "Aushilfe"):
             self.assertEqual(as_map(internal_permissions(r, ROLE_IDS))[5], CONV)
 
+    def test_internal_payload_veranstaltungen(self):
+        pl = internal_permissions("Veranstaltungen", ROLE_IDS)
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        m = as_map(pl)
+        self.assertEqual(m[14], RW)
+        self.assertEqual(m[15], m[14])
+        self.assertEqual(m[12], READ)
+        self.assertEqual(m[2], ALL)
+        self.assertEqual(m[5], CONV)
+        self.assertNotIn(11, m)  # SHK sieht das Buch nicht
+        self.assertNotIn(13, m)
+
     def test_shelf_payload(self):
         pl = shelf_permissions(ROLE_IDS)
         self.assertEqual(pl["fallback_permissions"], CLOSED)
-        self.assertEqual(as_map(pl), {11: READ, 12: READ, 13: READ, 2: READ})
+        self.assertEqual(as_map(pl), {11: READ, 12: READ, 13: READ, 14: READ, 15: READ, 2: READ})
 
 
 class RoleUserTests(unittest.TestCase):
@@ -56,13 +69,32 @@ class RoleUserTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_roles_created_without_permissions(self):
+    def test_roles_created_with_permissions(self):
         roles = ensure_roles(self.api, self.state)
         for n in ("SHK", "WHK", "Aushilfe"):
             obj = self.api.tables["roles"][roles[n]]
-            self.assertEqual(obj["permissions"], [])
+            self.assertEqual(obj["permissions"], ["comment-create-all"])
+        for n in ("Angestellte", "Lehrende"):
+            obj = self.api.tables["roles"][roles[n]]
+            self.assertEqual(sorted(obj["permissions"]), ["comment-create-all", "templates-manage"])
+        self.assertEqual(self.api.tables["roles"][2]["permissions"], [])  # Editor unverändert
         self.assertEqual(roles["Editor"], 2)
         self.assertFalse(self.api.by_name("roles", "Öffentlichkeitsarbeit"))
+
+    def test_roles_get_comment_permission_on_rerun(self):
+        roles = ensure_roles(self.api, self.state)
+        self.api.tables["roles"][roles["SHK"]]["permissions"] = []
+        self.api.tables["roles"][roles["Lehrende"]]["permissions"] = []
+        ensure_roles(self.api, self.state)
+        self.assertIn("comment-create-all", self.api.tables["roles"][roles["SHK"]]["permissions"])
+        self.assertIn("templates-manage", self.api.tables["roles"][roles["Lehrende"]]["permissions"])
+
+    def test_foreign_role_not_modified(self):
+        self.api.seed("roles", display_name="SHK", permissions=[])
+        with self.assertRaises(OwnershipError):
+            ensure_roles(self.api, self.state)
+        self.assertEqual(self.api.count("PUT", "/roles"), 0)
+        self.assertEqual(self.api.by_name("roles", "SHK")[0]["permissions"], [])
 
     def test_missing_builtin_role_raises(self):
         del self.api.tables["roles"][5]
@@ -90,7 +122,7 @@ class RoleUserTests(unittest.TestCase):
         first = creds.read_text()
         ensure_users(self.api, self.state, roles, creds)
         self.assertEqual(creds.read_text(), first)
-        self.assertEqual(self.api.count("POST", "/users"), 4)
+        self.assertEqual(self.api.count("POST", "/users"), len(C.USERS))
 
     def test_lost_creds_resets_password(self):
         roles = ensure_roles(self.api, self.state)
@@ -99,8 +131,8 @@ class RoleUserTests(unittest.TestCase):
         creds.unlink()
         puts = self.api.count("PUT", "/users")
         ensure_users(self.api, self.state, roles, creds)
-        self.assertEqual(self.api.count("PUT", "/users"), puts + 4)
-        self.assertEqual(self.api.count("POST", "/users"), 4)
+        self.assertEqual(self.api.count("PUT", "/users"), puts + len(C.USERS))
+        self.assertEqual(self.api.count("POST", "/users"), len(C.USERS))
 
     def test_fresh_users_no_extra_put(self):
         roles = ensure_roles(self.api, self.state)

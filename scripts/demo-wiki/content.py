@@ -407,6 +407,39 @@ AUSHILFEN_BOOK = Book(
             "Nutzungsrechte, Einwilligungen abgebildeter Personen und Abgabe über die Cloud (Beispiel)."))]),
     ])
 
+def task_list(*items) -> str:
+    """Aufgabenliste wie im WYSIWYG-Editor. Ein Tupel (Text, [Unterpunkte]) erzeugt einen verschachtelten Punkt."""
+    def li(item) -> str:
+        if isinstance(item, tuple):
+            text, subs = item
+            return (f'<li class="task-list-item"><input type="checkbox" disabled="disabled">{text}'
+                    f"{task_list(*subs)}</li>")
+        return f'<li class="task-list-item"><input type="checkbox" disabled="disabled">{item}</li>'
+    return "<ul>" + "".join(li(i) for i in items) + "</ul>"
+
+
+INFOTAG_AUFGABEN = task_list(
+    ("Beamer im Audimax aufbauen", ["Kabel prüfen", "Testbild einstellen"]),
+    "Flyer im Foyer auslegen",
+    "Raum aufschließen",
+    "Raum aufschließen",
+)
+
+
+def infotag(name: str, intro: str) -> Page:
+    return pg(name, p(intro) + INFOTAG_AUFGABEN)
+
+
+VERANSTALTUNGEN_BOOK = Book(
+    "Veranstaltungen (Beispiel)",
+    "<p>Beispielbuch für Aufgabenlisten bei Veranstaltungen. Sichtbar für Angestellte, Lehrende, WHK und Editoren.</p>",
+    internal="Veranstaltungen",
+    pages=[
+        infotag("Infotag – Vorlage (Beispiel)",
+                "Vorlage für den Infotag: Kopie anlegen und die Aufgaben beim Aufbau abhaken."),
+        infotag("Infotag 14.03.2027 (Beispiel)", "Aufgaben für den Infotag am 14.03.2027."),
+    ])
+
 # ---------------------------------------------------------------------------
 # Regale
 # ---------------------------------------------------------------------------
@@ -417,13 +450,21 @@ SHELVES: list[Shelf] = [
     Shelf("Werkstätten", "<p>Alle Werkstätten des Fachbereichs, interdisziplinär genutzt.</p>", WERKSTAETTEN),
     Shelf("Gremien", "<p>Gremien und Beauftragte des Fachbereichs.</p>", [gremium_book(n) for n in GREMIEN_SLUGS]),
     Shelf("Organisation", "<p>Interne Informationen für Hilfskräfte. Nicht öffentlich.</p>",
-          [SHK_BOOK, WHK_BOOK, AUSHILFEN_BOOK], internal=True),
+          [SHK_BOOK, WHK_BOOK, AUSHILFEN_BOOK, VERANSTALTUNGEN_BOOK], internal=True),
 ]
 
+COMMENT = "comment-create-all"
 ROLES = [
-    {"display_name": "SHK", "description": "Studentische Hilfskräfte: lesen das Buch SHK."},
-    {"display_name": "WHK", "description": "Wissenschaftliche Hilfskräfte: lesen die Bücher SHK und WHK."},
-    {"display_name": "Aushilfe", "description": "Kurzfristige Aushilfen: lesen das Buch Aushilfen."},
+    {"display_name": "SHK", "permissions": [COMMENT],
+     "description": "Studentische Hilfskräfte: lesen das Buch SHK. Regal- und Buchrechte setzt der Admin."},
+    {"display_name": "WHK", "permissions": [COMMENT],
+     "description": "Wissenschaftliche Hilfskräfte: lesen die Bücher SHK und WHK. Regal- und Buchrechte setzt der Admin."},
+    {"display_name": "Aushilfe", "permissions": [COMMENT],
+     "description": "Kurzfristige Aushilfen: lesen das Buch Aushilfen. Regal- und Buchrechte setzt der Admin."},
+    {"display_name": "Angestellte", "permissions": [COMMENT, "templates-manage"],
+     "description": "Angestellte: bearbeiten das Buch Veranstaltungen. Regal- und Buchrechte setzt der Admin."},
+    {"display_name": "Lehrende", "permissions": [COMMENT, "templates-manage"],
+     "description": "Lehrende: bearbeiten das Buch Veranstaltungen. Regal- und Buchrechte setzt der Admin."},
 ]
 
 USERS = [
@@ -431,4 +472,6 @@ USERS = [
     {"name": "Sam SHK", "email": "sam.shk@beispiel.test", "roles": ["Viewer", "SHK"]},
     {"name": "Jo WHK", "email": "jo.whk@beispiel.test", "roles": ["Viewer", "WHK"]},
     {"name": "Luca Aushilfe", "email": "luca.aushilfe@beispiel.test", "roles": ["Viewer", "Aushilfe"]},
+    {"name": "Alex Angestellte", "email": "alex.angestellte@beispiel.test", "roles": ["Viewer", "Angestellte"]},
+    {"name": "Robin Lehrende", "email": "robin.lehrende@beispiel.test", "roles": ["Viewer", "Lehrende"]},
 ]

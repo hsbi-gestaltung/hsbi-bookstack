@@ -20,13 +20,19 @@ class CheckTests(unittest.TestCase):
             "Sam SHK": ["Viewer", "SHK"],
             "Jo WHK": ["Viewer", "WHK"],
             "Luca Aushilfe": ["Viewer", "Aushilfe"],
+            "Alex Angestellte": ["Viewer", "Angestellte"],
+            "Robin Lehrende": ["Viewer", "Lehrende"],
         }
         want = {
-            "Gast": {"SHK": False, "WHK": False, "Aushilfe": False, "shelf": False},
-            "Kim Editor": {"SHK": True, "WHK": True, "Aushilfe": True, "shelf": True},
-            "Sam SHK": {"SHK": True, "WHK": False, "Aushilfe": False, "shelf": True},
-            "Jo WHK": {"SHK": True, "WHK": True, "Aushilfe": False, "shelf": True},
-            "Luca Aushilfe": {"SHK": False, "WHK": False, "Aushilfe": True, "shelf": True},
+            "Gast": {"SHK": False, "WHK": False, "Aushilfe": False, "shelf": False, "Veranstaltungen": False},
+            "Kim Editor": {"SHK": True, "WHK": True, "Aushilfe": True, "shelf": True, "Veranstaltungen": True},
+            "Sam SHK": {"SHK": True, "WHK": False, "Aushilfe": False, "shelf": True, "Veranstaltungen": False},
+            "Jo WHK": {"SHK": True, "WHK": True, "Aushilfe": False, "shelf": True, "Veranstaltungen": True},
+            "Luca Aushilfe": {"SHK": False, "WHK": False, "Aushilfe": True, "shelf": True, "Veranstaltungen": False},
+            "Alex Angestellte": {"SHK": False, "WHK": False, "Aushilfe": False, "shelf": True,
+                                 "Veranstaltungen": True},
+            "Robin Lehrende": {"SHK": False, "WHK": False, "Aushilfe": False, "shelf": True,
+                               "Veranstaltungen": True},
         }
         for actor, roles in actors.items():
             for target, ok in want[actor].items():

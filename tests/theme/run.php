@@ -22,6 +22,10 @@ foreach ($args as $arg) {
 }
 
 if ($withApp) {
+    // The installed theme must not load its checklist libs: the tests require the copies under test,
+    // which would otherwise be declared twice. .env does not override an existing variable.
+    putenv('HSBI_CHECKLISTEN=false');
+    $_ENV['HSBI_CHECKLISTEN'] = $_SERVER['HSBI_CHECKLISTEN'] = 'false';
     $app = require '/app/www/bootstrap/app.php';
     $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 }

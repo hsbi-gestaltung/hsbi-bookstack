@@ -16,6 +16,13 @@
  * - Videos open in an in-page player; PDFs open in a new tab. Without JS every tile is
  *   a plain link to the file.
  * - Opt-out per page with the tag "Galerie" = "aus".
+ *
+ * Checklisten (lib/checklisten.php, only with HSBI_CHECKLISTEN=true in .env):
+ * - Task list items can be ticked by people who see the page and have the role permission
+ *   "Kommentare erstellen"; ticks are stored in table hsbi_checklist_ticks, not in the page.
+ * - Name and time of each tick are rendered into the page HTML (view and PDF/HTML/text exports).
+ * - Ticks can be removed by the person who set them and by people who may edit the page.
+ * - Opt-out per page with the tag "Checkliste" = "aus".
  */
 
 use BaconQrCode\Common\ErrorCorrectionLevel;
@@ -205,3 +212,7 @@ function hsbi_gallery_items(Page $page): array
 Theme::listen(ThemeEvents::THEME_REGISTER_VIEWS, function (ThemeViews $themeViews) {
     $themeViews->renderAfter('pages.parts.page-display', 'hsbi.gallery');
 });
+
+if (filter_var(env('HSBI_CHECKLISTEN', false), FILTER_VALIDATE_BOOLEAN)) {
+    require __DIR__ . '/lib/checklisten.php';
+}

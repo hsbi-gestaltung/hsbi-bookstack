@@ -598,3 +598,11 @@ html.dark-mode .hsbi-badge-web { background: #3a3833; border-color: #3a3833; }
 /* Aktionen-Menüs nicht breiter als die Seitenleiste (sonst links abgeschnitten) */
 #actions .dropdown-menu { left: 0; right: 0; min-width: 0; width: auto; }
 #actions .dropdown-menu .icon-item, #actions .dropdown-menu a { white-space: normal; }
+
+/* ---------- Checklisten ---------- */
+.page-content .hsbi-chk-meta { font-size: 13px; color: var(--hsbi-inactive); white-space: nowrap; }
+/* Abhakbare Kästchen: mindestens 24 x 24 px Klickfläche (Handy) */
+.page-content li.hsbi-chk-clickable > input[type=checkbox],
+.page-content li.hsbi-chk-clickable > p > input[type=checkbox] {
+    width: 24px; height: 24px; margin: 0 6px 0 0; vertical-align: middle; cursor: pointer;
+}

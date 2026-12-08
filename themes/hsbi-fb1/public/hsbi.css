@@ -601,6 +601,9 @@ html.dark-mode .hsbi-badge-web { background: #3a3833; border-color: #3a3833; }
 
 /* ---------- Checklisten ---------- */
 .page-content .hsbi-chk-meta { font-size: 13px; color: var(--hsbi-inactive); white-space: nowrap; }
+/* Die Formular-Regel "input[type=checkbox]:checked + span" (Abschnitt Forms) trifft auch den Meta-Text
+   direkt nach einem abgehakten Kästchen; hier zurücksetzen (höhere Spezifität). */
+.page-content .task-list-item span.hsbi-chk-meta { background: none; border: 0; }
 /* Abhakbare Kästchen: mindestens 24 x 24 px Klickfläche (Handy) */
 .page-content li.hsbi-chk-clickable > input[type=checkbox],
 .page-content li.hsbi-chk-clickable > p > input[type=checkbox] {

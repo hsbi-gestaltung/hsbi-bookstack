@@ -72,3 +72,19 @@ function test_deleted_user_has_null_name() {
         hsbi_assert_same(null, hsbi_chk_ticks(PAGE)['k-1']['name']);
     });
 }
+
+function test_remove_page_removes_only_that_page() {
+    chk_run(function () {
+        hsbi_chk_add(PAGE, 'k-0', admin_id());
+        hsbi_chk_add(PAGE, 'k-1', admin_id());
+        hsbi_chk_add(PAGE + 1, 'k-0', admin_id());
+        try {
+            hsbi_assert_same(2, hsbi_chk_remove_page(PAGE));
+            hsbi_assert_same([], hsbi_chk_ticks(PAGE));
+            hsbi_assert_same(1, count(hsbi_chk_ticks(PAGE + 1)));
+            hsbi_assert_same(0, hsbi_chk_remove_page(PAGE));
+        } finally {
+            DB::table('hsbi_checklist_ticks')->where('page_id', PAGE + 1)->delete();
+        }
+    });
+}

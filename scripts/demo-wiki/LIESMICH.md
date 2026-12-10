@@ -1,6 +1,13 @@
 # Demo-Wiki anlegen
 
-Legt über die Bookstack-API das Grundgerüst des Wikis mit Beispielinhalten an: sieben Regale (vier Studienrichtungen, Werkstätten, Gremien, Organisation), 20 Werkstatt-Bücher (drei davon ausgearbeitet mit Videos, PDFs und QR-Etiketten), sieben Gremien, die internen Bücher SHK, WHK und Aushilfen, die Rollen SHK, WHK, Aushilfe, Angestellte und Lehrende, das Beispielbuch Veranstaltungen mit Aufgabenlisten, Rechte und je ein Demo-Konto pro Rolle.
+Legt über die Bookstack-API das Grundgerüst des Wikis mit Beispielinhalten an: zehn Regale und die zugehörigen Rechte:
+
+- **öffentlich:** vier Studienrichtungen, das Regal „Ästh. Theorie und künstl. Praxis“ (Fachgruppe, je ein Beispielbuch pro Lehrgebiet), Werkstätten (20 Bücher, drei davon ausgearbeitet mit Videos, PDFs und QR-Etiketten) und Gremien (sieben Bücher). Die Seiten „Infos der HSBI“ verweisen mit dem Schlagwort `HSBI-Quelle` auf hsbi.de.
+- **intern, Regal „Personalangelegenheiten“:** die Bücher SHK, WHK und Aushilfen.
+- **intern, Regal „Organisation“:** die Bücher Veranstaltungen (Beispiel, mit Aufgabenlisten), Wiki-Pflege.
+- **intern, Regal „Zugangsdaten“:** nur das Buch Zugangsdaten, nur für die Rolle Zugangsdaten sichtbar. Es hat ein eigenes Regal, weil „Berechtigungen auf Bücher kopieren“ am Regal die Rechte aller Bücher darauf überschreibt.
+- **Rollen:** SHK, WHK, Aushilfe, Angestellte, Lehrende, Zugangsdaten und Dienstkonto HSBI-Abgleich.
+- **Demo-Konten:** je eines pro Rolle.
 
 Hintergrund und Entscheidungen: `docs/superpowers/specs/2026-12-04-demo-wiki-design.md`.
 
@@ -22,7 +29,7 @@ python3 demo_wiki.py --reset               # alles vom Skript Angelegte wieder e
 ```
 
 - **Wiederholbar:** Ein zweiter Lauf legt nichts doppelt an. Was das Skript angelegt hat, steht in `demo-state.json`.
-- **Rechte der eigenen Rollen:** Bei jedem Lauf setzt das Skript die Rechte seiner Rollen (SHK, WHK, Aushilfe, Angestellte, Lehrende) neu. Von Hand ergänzte Rechte an diesen Rollen werden überschrieben.
+- **Rechte der eigenen Rollen:** Bei jedem Lauf setzt das Skript die Rechte seiner Rollen (SHK, WHK, Aushilfe, Angestellte, Lehrende, Zugangsdaten, Dienstkonto HSBI-Abgleich) neu. Von Hand ergänzte Rechte an diesen Rollen werden überschrieben.
 - **Fremde Inhalte bleiben unberührt:** Gibt es schon ein gleichnamiges Regal, Buch, eine Rolle oder ein Konto, das nicht vom Skript stammt, bricht es mit einer Meldung ab.
 - **`--nur-struktur`** ist für eine spätere Übertragung auf den echten Server gedacht: keine Beispielseiten, keine Medien, keine Demo-Konten.
 - **`--reset`** löscht Konten, Regale, Bücher (Inhalte landen im Papierkorb) und Rollen, die in `demo-state.json` stehen, und die Datei `demo-creds.json`.
@@ -34,12 +41,16 @@ Die Zugangsdaten stehen nach dem Lauf in `demo-creds.json` (nicht eingecheckt, n
 
 | Konto | Rollen | sieht intern |
 |---|---|---|
-| Kim Editor | Editor | alle internen Bücher, darf sie bearbeiten |
+| Kim Editor | Editor | alle internen Bücher außer Zugangsdaten, darf sie bearbeiten |
 | Sam SHK | Viewer, SHK | Buch SHK |
-| Jo WHK | Viewer, WHK | Bücher SHK und WHK |
+| Jo WHK | Viewer, WHK | Bücher SHK, WHK und Veranstaltungen (Beispiel) |
 | Luca Aushilfe | Viewer, Aushilfe | Buch Aushilfen |
 | Alex Angestellte | Viewer, Angestellte | Buch Veranstaltungen (Beispiel), darf dort bearbeiten |
 | Robin Lehrende | Viewer, Lehrende | Buch Veranstaltungen (Beispiel), darf dort bearbeiten |
+| Mika Zugangsdaten | Viewer, Zugangsdaten | nur Buch Zugangsdaten, darf es bearbeiten und löschen |
+| Dienstkonto HSBI-Abgleich (Demo) | Viewer, Dienstkonto HSBI-Abgleich | SHK, WHK, Aushilfen und Wiki-Pflege (dort anlegen und ändern), nicht Zugangsdaten |
+
+Der Admin sieht immer alles. Die Rolle **Zugangsdaten** hat sonst keine Rechte. Das Buch Zugangsdaten sehen weder Editor noch das Dienstkonto Video-Konverter noch das Dienstkonto HSBI-Abgleich, das Buch Wiki-Pflege sehen Editoren und das Dienstkonto HSBI-Abgleich (nicht der Video-Konverter). Die Demo-Passwörter im Buch Zugangsdaten sind erfunden.
 
 ## Rollen für die Checklisten
 
@@ -47,9 +58,9 @@ Die Rollen **Angestellte** und **Lehrende** haben *Kommentare erstellen (alle)* 
 
 ## Prüfung
 
-Am Ende meldet sich das Skript als Gast und mit jedem Demo-Konto an und prüft für jedes interne Buch: Buchseite, eine Seite, Anhänge und die Suche. Die Tabelle zeigt „erwartet“ und „tatsächlich“. Abweichungen sind mit FEHLER markiert, der Exitcode ist dann 1.
+Am Ende meldet sich das Skript als Gast und mit jedem Demo-Konto an und prüft für die drei internen Regale und jedes interne Buch (SHK, WHK, Aushilfen, Veranstaltungen, Wiki-Pflege, Zugangsdaten): Regal- bzw. Buchseite, eine Seite, Anhänge und die Suche. Das öffentliche Regal „Ästh. Theorie und künstl. Praxis“ prüft es auch. Zusätzlich fragt es über die Rechte-API ab, dass das Dienstkonto Video-Konverter das Buch Zugangsdaten weder sieht noch erbt. Die Tabelle zeigt „erwartet“ und „tatsächlich“. Abweichungen sind mit FEHLER markiert, der Exitcode ist dann 1.
 
-**Öffentlicher Zugriff:** Lässt sich nicht über die API schalten. Ist er aus, sehen Gäste gar nichts. Einschalten unter *Einstellungen → Anpassung → Öffentlicher Zugriff*.
+**Öffentlicher Zugriff:** Lässt sich nicht über die API schalten. Ist er aus, sehen Gäste gar nichts, die Prüfung erwartet dann auch für die öffentlichen Regale „gesperrt“ (die Erwartung folgt der Einstellung). Einschalten unter *Einstellungen → Anpassung → Öffentlicher Zugriff*.
 
 ## Checklisten-Prüfung
 

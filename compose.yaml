@@ -77,5 +77,21 @@ services:
     profiles:
       - transcoder
 
+  # Watches hsbi.de pages linked in the wiki (tag HSBI-Quelle) and creates review pages.
+  # Needs a service account and API token, see README "HSBI-Abgleich".
+  hsbi-abgleich:
+    build: ./scripts/hsbi-abgleich
+    restart: unless-stopped
+    depends_on:
+      - bookstack
+    env_file:
+      - path: ./scripts/hsbi-abgleich/abgleich.env
+        required: false
+    volumes:
+      # Bind mount, must be writable for uid 1000 (mkdir -p data/abgleich)
+      - ./data/abgleich:/data
+    profiles:
+      - abgleich
+
 volumes:
   transcoder-work:

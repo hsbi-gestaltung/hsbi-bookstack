@@ -9,6 +9,8 @@
  *   Not applied to revisions, the API page read (PageApiController) or ZIP exports (raw content for
  *   re-import), nor without page-view permission.
  * - POST/DELETE /checkliste/{pageId}/haken set and remove a tick (JSON, CSRF via web auth routes).
+ * - Page::forceDeleted removes a page's ticks on PERMANENT deletion only (recycle-bin destroy/empty,
+ *   auto-clear, cascade from chapter/book). Page delete is soft, so a restore keeps the ticks.
  * - hsbi/checklisten.blade.php makes the boxes clickable on the normal page view.
  *
  * Every permission check runs server-side on every request:
@@ -152,6 +154,13 @@ Theme::listen(ThemeEvents::PAGE_CONTENT_POST_RENDER, function (string $html, Pag
     }
 
     return hsbi_chk_apply($html, hsbi_chk_ticks((int) $page->id), hsbi_chk_excluded_hashes($stored, $html));
+});
+
+Theme::listen(ThemeEvents::APP_BOOT, function () {
+    // Fires for every permanent page removal (TrashCan::destroyPage), not for the soft delete.
+    Page::forceDeleted(function (Page $page) {
+        hsbi_chk_remove_page((int) $page->id);
+    });
 });
 
 Theme::listen(ThemeEvents::THEME_REGISTER_VIEWS, function (ThemeViews $themeViews) {

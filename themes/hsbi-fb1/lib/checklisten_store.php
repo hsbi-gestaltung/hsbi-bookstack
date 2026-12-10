@@ -91,3 +91,14 @@ function hsbi_chk_remove(int $pageId, string $key): bool
         ->where('item_key', $key)
         ->delete() > 0;
 }
+
+/**
+ * Remove all ticks of a page (permanent deletion only). Returns the number of removed ticks.
+ */
+function hsbi_chk_remove_page(int $pageId): int
+{
+    if (!Schema::hasTable(HSBI_CHK_TABLE)) {
+        return 0;
+    }
+    return DB::table(HSBI_CHK_TABLE)->where('page_id', $pageId)->delete();
+}

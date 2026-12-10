@@ -12,7 +12,8 @@ from permissions import (apply_permissions, ensure_roles, ensure_users, internal
 from tests.fake_api import FakeApi
 
 ROLE_IDS = {"Admin": 1, "Editor": 2, "Viewer": 3, "Public": 4, "Dienstkonto Video-Konverter": 5,
-            "SHK": 11, "WHK": 12, "Aushilfe": 13, "Angestellte": 14, "Lehrende": 15}
+            "SHK": 11, "WHK": 12, "Aushilfe": 13, "Angestellte": 14, "Lehrende": 15,
+            "Dienstkonto HSBI-Abgleich": 16, "Zugangsdaten": 17}
 RW = {"view": True, "create": True, "update": True, "delete": False}
 ALL = {"view": True, "create": True, "update": True, "delete": True}
 READ = {"view": True, "create": False, "update": False, "delete": False}
@@ -29,13 +30,13 @@ class PayloadTests(unittest.TestCase):
     def test_internal_payload_shk(self):
         pl = internal_permissions("SHK", ROLE_IDS)
         self.assertEqual(pl["fallback_permissions"], CLOSED)
-        self.assertEqual(as_map(pl), {11: READ, 12: READ, 2: ALL, 5: CONV})
+        self.assertEqual(as_map(pl), {11: READ, 12: READ, 16: READ, 2: ALL, 5: CONV})
 
     def test_internal_payload_whk_excludes_shk(self):
-        self.assertEqual(as_map(internal_permissions("WHK", ROLE_IDS)), {12: READ, 2: ALL, 5: CONV})
+        self.assertEqual(as_map(internal_permissions("WHK", ROLE_IDS)), {12: READ, 16: READ, 2: ALL, 5: CONV})
 
     def test_internal_payload_aushilfe(self):
-        self.assertEqual(as_map(internal_permissions("Aushilfe", ROLE_IDS)), {13: READ, 2: ALL, 5: CONV})
+        self.assertEqual(as_map(internal_permissions("Aushilfe", ROLE_IDS)), {13: READ, 16: READ, 2: ALL, 5: CONV})
 
     def test_converter_view_update_only(self):
         for r in ("SHK", "WHK", "Aushilfe"):
@@ -54,9 +55,33 @@ class PayloadTests(unittest.TestCase):
         self.assertNotIn(13, m)
 
     def test_shelf_payload(self):
-        pl = shelf_permissions(ROLE_IDS)
+        pl = shelf_permissions(ROLE_IDS, "Organisation")
         self.assertEqual(pl["fallback_permissions"], CLOSED)
-        self.assertEqual(as_map(pl), {11: READ, 12: READ, 13: READ, 14: READ, 15: READ, 2: READ})
+        self.assertEqual(as_map(pl), {14: READ, 15: READ, 12: READ, 2: READ})
+        pl = shelf_permissions(ROLE_IDS, "Zugangsdaten")
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        self.assertEqual(as_map(pl), {17: READ})
+        pl = shelf_permissions(ROLE_IDS, "Personalangelegenheiten")
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        self.assertEqual(as_map(pl), {11: READ, 12: READ, 13: READ, 2: READ, 16: READ})
+
+    def test_zugangsdaten_payload_excludes_editor_converter_watcher(self):
+        pl = internal_permissions("Zugangsdaten", ROLE_IDS)
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        self.assertEqual(as_map(pl), {17: ALL})
+        for rid in (2, 5, 16, 3, 4):  # Editor, Konverter, Abgleich, Viewer, Public
+            self.assertNotIn(rid, as_map(pl))
+
+    def test_wiki_pflege_payload(self):
+        pl = internal_permissions("Wiki-Pflege", ROLE_IDS)
+        self.assertEqual(pl["fallback_permissions"], CLOSED)
+        self.assertEqual(as_map(pl), {16: {"view": True, "create": True, "update": True, "delete": False},
+                                      2: ALL})
+        self.assertNotIn(5, as_map(pl))
+
+    def test_watcher_cannot_touch_personal_books(self):
+        for b in ("SHK", "WHK", "Aushilfe"):
+            self.assertEqual(as_map(internal_permissions(b, ROLE_IDS))[16], READ)
 
 
 class RoleUserTests(unittest.TestCase):
@@ -77,6 +102,8 @@ class RoleUserTests(unittest.TestCase):
         for n in ("Angestellte", "Lehrende"):
             obj = self.api.tables["roles"][roles[n]]
             self.assertEqual(sorted(obj["permissions"]), ["comment-create-all", "templates-manage"])
+        self.assertEqual(self.api.tables["roles"][roles["Dienstkonto HSBI-Abgleich"]]["permissions"], ["access-api"])
+        self.assertEqual(self.api.tables["roles"][roles["Zugangsdaten"]]["permissions"], [])
         self.assertEqual(self.api.tables["roles"][2]["permissions"], [])  # Editor unverändert
         self.assertEqual(roles["Editor"], 2)
         self.assertFalse(self.api.by_name("roles", "Öffentlichkeitsarbeit"))
@@ -157,7 +184,15 @@ class RoleUserTests(unittest.TestCase):
         self.assertTrue(chapters_after)
         self.assertEqual(self.api.permissions[f"/content-permissions/book/{shk}"],
                          internal_permissions("SHK", roles))
-        self.assertIn(f"/content-permissions/bookshelf/{org}", self.api.permissions)
+        self.assertEqual(as_map(self.api.permissions[f"/content-permissions/bookshelf/{org}"]),
+                         as_map(shelf_permissions(roles, "Organisation")))
+        zd = self.state.get("book:Zugangsdaten")
+        self.assertEqual(as_map(self.api.permissions[f"/content-permissions/book/{zd}"]), {roles["Zugangsdaten"]: ALL})
+        # Zugangsdaten sind geschützt, bevor die erste Seite existiert
+        zd_perm = self.api.calls.index(("PUT", f"/content-permissions/book/{zd}"))
+        self.assertEqual(self.api.calls[zd_perm - 1], ("POST", "/books"))  # Rechte direkt nach dem Anlegen
+        first_post = next(c for c in self.api.calls[zd_perm:] if c[0] == "POST")
+        self.assertEqual(first_post, ("POST", "/chapters"))  # vor jedem Inhalt
         # kein Kapitel des Buchs SHK existierte vor dem Rechte-PUT
         posts_before = sum(1 for i, c in enumerate(self.api.calls[:perm_idx]) if c == ("POST", "/chapters"))
         other_books_chapters = sum(len(b.chapters) for s_ in C.SHELVES for b in s_.books
@@ -173,7 +208,15 @@ class RoleUserTests(unittest.TestCase):
         org = self.state.get("shelf:Organisation")
         self.assertEqual(as_map(self.api.permissions[f"/content-permissions/book/{shk}"]),
                          as_map(internal_permissions("SHK", roles)))
-        self.assertIn(f"/content-permissions/bookshelf/{org}", self.api.permissions)
+        self.assertEqual(as_map(self.api.permissions[f"/content-permissions/bookshelf/{org}"]),
+                         as_map(shelf_permissions(roles, "Organisation")))
+        pers = self.state.get("shelf:Personalangelegenheiten")
+        self.assertEqual(as_map(self.api.permissions[f"/content-permissions/bookshelf/{pers}"]),
+                         as_map(shelf_permissions(roles, "Personalangelegenheiten")))
+        self.assertEqual(as_map(self.api.permissions[f"/content-permissions/book/{self.state.get('book:Zugangsdaten')}"]),
+                         {roles["Zugangsdaten"]: ALL})
+        atkp = self.state.get(f"shelf:{C.ATKP_SHELF}")
+        self.assertNotIn(f"/content-permissions/bookshelf/{atkp}", self.api.permissions)  # öffentlich
         public = self.state.get("book:Objektwerkstatt")
         self.assertNotIn(f"/content-permissions/book/{public}", self.api.permissions)
 

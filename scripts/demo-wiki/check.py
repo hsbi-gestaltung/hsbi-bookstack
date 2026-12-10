@@ -9,23 +9,31 @@ import urllib.request
 from typing import NamedTuple
 
 from build import State
-from content import SHELVES, USERS
+from content import ATKP_SHELF, SHELVES, USERS, WATCHER
 
-# internes Buch (Book.internal) → Rollen mit Leserecht; "shelf" = Regal Organisation
+# internes Buch (Book.internal) bzw. "shelf:<Regal>" → Rollen mit Leserecht; "public" = jeder
 ACCESS = {
-    "SHK": {"SHK", "WHK", "Editor", "Admin"},
-    "WHK": {"WHK", "Editor", "Admin"},
-    "Aushilfe": {"Aushilfe", "Editor", "Admin"},
+    "SHK": {"SHK", "WHK", "Editor", "Admin", WATCHER},
+    "WHK": {"WHK", "Editor", "Admin", WATCHER},
+    "Aushilfe": {"Aushilfe", "Editor", "Admin", WATCHER},
     "Veranstaltungen": {"Angestellte", "Lehrende", "WHK", "Editor", "Admin"},
-    "shelf": {"SHK", "WHK", "Aushilfe", "Angestellte", "Lehrende", "Editor", "Admin"},
+    "Wiki-Pflege": {"Editor", "Admin", WATCHER},
+    "Zugangsdaten": {"Zugangsdaten", "Admin"},
+    "shelf:Personalangelegenheiten": {"SHK", "WHK", "Aushilfe", "Editor", "Admin", WATCHER},
+    "shelf:Organisation": {"Angestellte", "Lehrende", "WHK", "Editor", "Admin"},
+    "shelf:Zugangsdaten": {"Zugangsdaten", "Admin"},
 }
 # eindeutiger Seitentitel je internem Buch für die Suchprobe
 SEARCH_MARKER = {"SHK": "Redaktionsablauf", "WHK": "Lehrunterstützung", "Aushilfe": "Eventfotografie",
-                 "Veranstaltungen": "Infotag"}
+                 "Veranstaltungen": "Infotag", "Wiki-Pflege": "HSBI-Abgleich", "Zugangsdaten": "Instagram"}
+# Konten ohne Demo-Anmeldung, deren Buchrechte über die Rechte-API geprüft werden
+STRUCTURAL = [("Dienstkonto Video-Konverter", "Zugangsdaten")]
 PUBLIC_PROBE = "Objektwerkstatt"
 
 
 def expected(roles: list[str], target: str) -> bool:
+    if target == "public":
+        return True
     return bool(set(roles) & ACCESS[target])
 
 
@@ -127,9 +135,11 @@ def _targets(api, state: State) -> list[tuple[str, str, str]]:
     """(Ziel-Schlüssel für expected, Beschreibung, Pfad oder 'search:<begriff>')."""
     out = []
     for shelf in SHELVES:
+        sid = state.get(f"shelf:{shelf.name}")
         if shelf.internal:
-            sid = state.get(f"shelf:{shelf.name}")
-            out.append(("shelf", f"Regal {shelf.name}", f"/shelves/{api.get(f'/shelves/{sid}')['slug']}"))
+            out.append((f"shelf:{shelf.name}", f"Regal {shelf.name}", f"/shelves/{api.get(f'/shelves/{sid}')['slug']}"))
+        elif shelf.name == ATKP_SHELF and sid:
+            out.append(("public", f"Regal {shelf.name} (öffentlich)", f"/shelves/{api.get(f'/shelves/{sid}')['slug']}"))
         for book in shelf.books:
             if not book.internal:
                 continue
@@ -147,6 +157,25 @@ def _targets(api, state: State) -> list[tuple[str, str, str]]:
     return out
 
 
+def _structural_rows(api, state: State) -> list[tuple[str, str, bool, bool]]:
+    """Rechte-API: Konto ohne Demo-Anmeldung darf das Buch weder sehen noch erben."""
+    rows = []
+    for role_name, book_name in STRUCTURAL:
+        bid = state.get(f"book:{book_name}")
+        if not bid:
+            continue
+        role = next(iter(api.list("/roles", {"display_name": role_name})), None)
+        if role is None:
+            continue
+        perms = api.get(f"/content-permissions/book/{bid}")
+        fb = perms.get("fallback_permissions")
+        open_fallback = fb is None or bool(fb.get("view") or fb.get("inheriting"))
+        granted = open_fallback or any(rp.get("role_id") == role["id"] and rp.get("view")
+                                       for rp in perms.get("role_permissions", []))
+        rows.append((role_name, f"Buch {book_name} (Rechte)", False, granted))
+    return rows
+
+
 def run_checks(api, base_url: str, state: State, creds: dict) -> tuple[list[tuple[str, str, bool, bool]], bool]:
     """Rückgabe: (Zeilen, öffentlicher Zugriff an?)."""
     actors: list[tuple[str, list[str], WebSession]] = [("Gast", [], WebSession(base_url))]
@@ -158,6 +187,10 @@ def run_checks(api, base_url: str, state: State, creds: dict) -> tuple[list[tupl
         if not s.login(u["email"], entry["password"]):
             raise RuntimeError(f"Anmeldung als {u['name']} fehlgeschlagen")
         actors.append((u["name"], u["roles"], s))
+    pub_id = state.get(f"book:{PUBLIC_PROBE}")
+    public_on = False
+    if pub_id:
+        public_on = actors[0][2].visible(f"/books/{api.get(f'/books/{pub_id}')['slug']}")
     targets = _targets(api, state)
     rows = []
     for name, roles, s in actors:
@@ -167,11 +200,11 @@ def run_checks(api, base_url: str, state: State, creds: dict) -> tuple[list[tupl
                 actual = search_hit(s.text("/search?" + urllib.parse.urlencode({"term": term})), bslug)
             else:
                 actual = s.visible(path)
-            rows.append((name, label, expected(roles, key), actual))
-    pub_id = state.get(f"book:{PUBLIC_PROBE}")
-    public_on = False
-    if pub_id:
-        public_on = actors[0][2].visible(f"/books/{api.get(f'/books/{pub_id}')['slug']}")
+            exp = expected(roles, key)
+            if key == "public" and name == "Gast":
+                exp = public_on  # Gäste sehen Öffentliches nur bei eingeschaltetem öffentlichem Zugriff
+            rows.append((name, label, exp, actual))
+    rows += _structural_rows(api, state)
     return rows, public_on
 
 

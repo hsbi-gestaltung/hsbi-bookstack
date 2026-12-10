@@ -289,6 +289,38 @@ STUDIENRICHTUNGEN = [
 ]
 
 # ---------------------------------------------------------------------------
+# Fachgruppe Ästhetische Theorie, künstlerische und kuratorische Praxis
+# ---------------------------------------------------------------------------
+ATKP_SHELF = "Ästh. Theorie und künstl. Praxis"
+ATKP_FULL = "Ästhetische Theorie, künstlerische und kuratorische Praxis"
+ATKP_URL = f"{HSBI}/gestaltung/theorie-kuenstlerische-praxis/inhalte"
+
+
+def lehrgebiet_book(name: str, info: str, pages: list[Page]) -> Book:
+    return Book(name, f"<p>Lehrgebiet {name} der Fachgruppe (Beispiel). {info}</p>", pages=pages)
+
+
+ATKP_BOOKS = [
+    lehrgebiet_book("Ästhetische Theorie", "Grundlagen, Positionen und Diskurse.", [
+        Page("Lehrangebot im Überblick", BSP + p("Seminare und Lektürekurse, offen für alle Studienrichtungen (Beispiel)."),
+             tags=[tag("Galerie", "aus")]),
+        Page("Lektüreliste", BSP + ul("Einführung in die Ästhetik (Beispiel)", "Bildtheorie (Beispiel)"),
+             tags=[tag("Galerie", "aus")]),
+    ]),
+    lehrgebiet_book("Künstlerische Praxis", "Eigene Projekte, Experimente und Werkgespräche.", [
+        Page("Projektformate", BSP + p("Projektwochen und Atelierbetrieb für alle Studienrichtungen (Beispiel)."),
+             tags=[tag("Galerie", "aus")]),
+    ]),
+    lehrgebiet_book("Kuratorische Praxis", "Ausstellungen planen, hängen und vermitteln.", [
+        Page("Ausstellungsplanung", BSP + p("Von der Idee bis zur Eröffnung (Beispiel).")
+             + ol("Konzept abstimmen.", "Raum und Termin klären.", "Aufbau und Eröffnung."),
+             tags=[tag("Galerie", "aus")]),
+        Page("Ansprechpersonen", BSP + p("Betreuung der Ausstellungsprojekte: Kim Beispiel (Beispiel)."),
+             tags=[tag("Galerie", "aus")]),
+    ]),
+]
+
+# ---------------------------------------------------------------------------
 # Gremien
 # ---------------------------------------------------------------------------
 GREMIEN_INFO = {
@@ -332,12 +364,34 @@ def gremium_book(name: str) -> Book:
 # ---------------------------------------------------------------------------
 NO_PERSONAL = ('<p class="callout warning">Hier steht nur, <em>wie</em> Arbeitszeiten erfasst werden. '
                "Keine Stundenzettel und keine personenbezogenen Daten ins Wiki.</p>")
-NO_PASSWORDS = ('<p class="callout danger">Keine Passwörter ins Wiki. Zugangsdaten liegen im Passwortmanager '
-                "(geteilter Tresor). Bookstack speichert jede Version einer Seite.</p>")
+NO_PASSWORDS = ('<p class="callout danger">Keine Passwörter ins Wiki. Zugangsdaten stehen ausschließlich im '
+                "geschützten Buch „Zugangsdaten“ (nur mit Rolle Zugangsdaten sichtbar), nirgendwo sonst im Wiki.</p>")
+HSBI_HILFSKRAEFTE = f"{HSBI}/karriere/studentische-und-wissenschaftliche-hilfskraefte"
+HSBI_RICHTLINIE = f"{HSBI}/media/hochschulverwaltung/dezernat-iii/karriere/richtlinie_stud-_wiss-_hilfskraefte.pdf"
+HSBI_DEZERNAT = f"{HSBI}/hochschule/organisation/hochschulverwaltung/dezernat-personal-und-organisation"
+HSBI_URLS = [HSBI_HILFSKRAEFTE, HSBI_RICHTLINIE, HSBI_DEZERNAT]
+QUELLE = "HSBI-Quelle"
 
 
-def pg(name: str, html: str, key: str | None = None) -> Page:
-    return Page(name, BSP + html, tags=[tag("Galerie", "aus")], key=key)
+def quellen(*urls: str) -> list[dict]:
+    """Ein Schlagwort je verlinkter hsbi.de-Seite; der HSBI-Abgleich sucht danach."""
+    return [tag(QUELLE, u) for u in urls]
+
+
+def pg(name: str, html: str, key: str | None = None, quelle: list[str] | None = None) -> Page:
+    return Page(name, BSP + html, tags=[tag("Galerie", "aus")] + quellen(*(quelle or [])), key=key)
+
+
+def hsbi_infos() -> Page:
+    return Page("Infos der HSBI", p("Offizielle Informationen stehen bei der HSBI. Hier nur der Wegweiser, "
+                                    "damit nichts doppelt gepflegt wird.")
+                + ul(link(HSBI_HILFSKRAEFTE, "Studentische und wissenschaftliche Hilfskräfte")
+                     + ": Aufgaben, Voraussetzungen, Stellensuche, aktuelle Stundensätze, Wochenstunden.",
+                     link(HSBI_RICHTLINIE, "Richtlinie der HSBI für Hilfskräfte (PDF)")
+                     + ": unter anderem Dienstvertrag vor Arbeitsbeginn.",
+                     link(HSBI_DEZERNAT, "Dezernat III Personal und Organisation")
+                     + ": Ansprechpersonen, Abwesenheiten, Reisekosten, Arbeitszeit."),
+                tags=[tag("Galerie", "aus")] + quellen(*HSBI_URLS))
 
 
 def zugaenge(group: str) -> Page:
@@ -356,14 +410,20 @@ SHK_BOOK = Book(
         Chapter("Einarbeitung", pages=[
             Page("Erste Woche", BSP + p("Checkliste für den Start (auch als PDF im Anhang).")
                  + ol("Vertrag und Unterlagen abgeben.", "Hochschulkonto aktivieren.",
-                      "Einweisung in die Werkstatt."),
-                 tags=[tag("Galerie", "aus")], media=["orga-checkliste-pdf"]),
+                      "Einweisung in die Werkstatt.")
+                 + p("Der Dienstvertrag muss vor Arbeitsbeginn vorliegen, siehe "
+                     + link(HSBI_RICHTLINIE, "Richtlinie der HSBI für Hilfskräfte") + "."),
+                 tags=[tag("Galerie", "aus")] + quellen(HSBI_RICHTLINIE), media=["orga-checkliste-pdf"]),
             pg("Ansprechpersonen", ul("Betreuung: Kim Beispiel", "Vertretung: Jo Beispiel")),
+            hsbi_infos(),
         ]),
         Chapter("Arbeitszeiterfassung", pages=[
             pg("Arbeitszeiten erfassen", NO_PERSONAL + p(
                 "Arbeitszeiten werden monatlich im Zeiterfassungsbogen der Personalabteilung eingetragen und "
-                "bis zum 5. des Folgemonats bei der Betreuung abgegeben (Beispiel)."), key="arbeitszeit"),
+                "bis zum 5. des Folgemonats bei der Betreuung abgegeben (Beispiel).")
+               + p("Wochenstunden und aktuelle Stundensätze: " + link(HSBI_HILFSKRAEFTE, "Infos der HSBI") + ". "
+                   "Fragen zu Arbeitszeit und Reisekosten: " + link(HSBI_DEZERNAT, "Dezernat III") + "."),
+               key="arbeitszeit", quelle=[HSBI_HILFSKRAEFTE, HSBI_DEZERNAT]),
         ]),
         Chapter("Übergabe", pages=[
             pg("Übergabe zum Semesterwechsel", p("Was bei einem Wechsel übergeben wird.")
@@ -386,9 +446,15 @@ WHK_BOOK = Book(
     "WHK", "<p>Interne Informationen für wissenschaftliche Hilfskräfte. Nur für WHK und Editoren sichtbar.</p>",
     internal="WHK",
     chapters=[
-        Chapter("Einarbeitung", pages=[pg("Erste Schritte", p("Start als WHK im Fachbereich (Beispiel)."))]),
+        Chapter("Einarbeitung", pages=[
+            pg("Erste Schritte", p("Start als WHK im Fachbereich (Beispiel).")
+               + p("Aufgaben und Voraussetzungen: " + link(HSBI_HILFSKRAEFTE, "Infos der HSBI") + "."),
+               quelle=[HSBI_HILFSKRAEFTE]),
+            hsbi_infos(),
+        ]),
         Chapter("Arbeitszeiterfassung", pages=[
-            pg("Arbeitszeiten erfassen", p("Es gilt dasselbe Verfahren wie für SHK:") + "{{include:arbeitszeit}}"),
+            pg("Arbeitszeiten erfassen", p("Es gilt dasselbe Verfahren wie für SHK:") + "{{include:arbeitszeit}}",
+               quelle=[HSBI_HILFSKRAEFTE, HSBI_DEZERNAT]),
         ]),
         Chapter("Übergabe", pages=[pg("Übergabe bei Vertragsende", p("Checkliste für die Übergabe (Beispiel)."))]),
         Chapter("Abläufe", pages=[pg("Lehrunterstützung", p("Abläufe in der Lehrunterstützung (Beispiel)."))]),
@@ -440,6 +506,51 @@ VERANSTALTUNGEN_BOOK = Book(
         infotag("Infotag 14.03.2027 (Beispiel)", "Aufgaben für den Infotag am 14.03.2027."),
     ])
 
+WIKI_PFLEGE_BOOK = Book(
+    "Wiki-Pflege",
+    "<p>Hier legt der HSBI-Abgleich Prüfaufträge an, wenn sich verlinkte hsbi.de-Seiten ändern. "
+    "Editoren prüfen, passen die Kurzinfo an und setzen das Schlagwort Status=erledigt. "
+    "Nur für Editoren sichtbar.</p>",
+    internal="Wiki-Pflege",
+    pages=[Page("So funktioniert der HSBI-Abgleich", p(
+        "Seiten, die auf hsbi.de verweisen, tragen das Schlagwort HSBI-Quelle mit der Adresse als Wert. "
+        "Der HSBI-Abgleich prüft diese Adressen regelmäßig.",
+        "Hat sich eine Seite geändert, legt er hier einen Prüfauftrag an. Dann: Seite auf hsbi.de ansehen, "
+        "die Kurzinfo im Wiki bei Bedarf anpassen und am Prüfauftrag das Schlagwort Status=erledigt setzen.",
+        "Der Abgleich arbeitet mit dem Konto „Dienstkonto HSBI-Abgleich“. Es darf Personalangelegenheiten "
+        "lesen und hier Seiten anlegen, sonst nichts."),
+        tags=[tag("Galerie", "aus")], example=False)])
+
+ZUGANGSDATEN_RULES = (
+    '<p class="callout danger">Regeln für dieses Buch</p>'
+    + ul("Zwei-Faktor-Anmeldung (2FA) ist für alle Konten mit Zugriff eingeschaltet.",
+         "Nach einem Passwortwechsel die alte Version im Versionsverlauf löschen "
+         "(Seite → Revisionen → Löschen).",
+         "Keine Exporte, Ausdrucke oder Screenshots weitergeben.",
+         "Beim Ausscheiden wird die Rolle Zugangsdaten entzogen."))
+
+
+def konto(name: str, user: str, extra: str) -> Page:
+    return Page(name, BSP + '<p class="callout warning">Alle Angaben sind erfunden.</p>'
+                "<table><thead><tr><td>Feld</td><td>Wert</td></tr></thead><tbody>"
+                f"<tr><td>Konto</td><td>{user}</td></tr>"
+                "<tr><td>Passwort</td><td>beispiel-passwort-123</td></tr>"
+                f"<tr><td>Hinweis</td><td>{extra}</td></tr></tbody></table>",
+                tags=[tag("Galerie", "aus"), tag("Checkliste", "aus")])
+
+
+ZUGANGSDATEN_BOOK = Book(
+    "Zugangsdaten",
+    "<p>Geschütztes Buch für Zugangsdaten. Nur mit der Rolle Zugangsdaten sichtbar. "
+    "Alle Einträge hier sind erfundene Beispiele.</p>",
+    internal="Zugangsdaten",
+    chapters=[Chapter("Social Media", pages=[
+        konto("Instagram @hsbi_gestaltung_beispiel", "@hsbi_gestaltung_beispiel", "2FA per Authenticator-App"),
+        konto("Newsletter-Tool (Beispiel)", "newsletter@beispiel.test", "Zugang nur für das Redaktionsteam"),
+    ])],
+    pages=[Page("Regeln für Zugangsdaten", BSP + ZUGANGSDATEN_RULES,
+                tags=[tag("Galerie", "aus"), tag("Checkliste", "aus")])])
+
 # ---------------------------------------------------------------------------
 # Regale
 # ---------------------------------------------------------------------------
@@ -447,13 +558,22 @@ SHELVES: list[Shelf] = [
     Shelf(name, f"<p>Inhalte der Studienrichtung {full}.</p>", study_books(full), links_to=links)
     for name, full, links in STUDIENRICHTUNGEN
 ] + [
+    Shelf(ATKP_SHELF, f"<p>Fachgruppe {ATKP_FULL}, offen für alle Studienrichtungen. "
+          f"Mehr auf {link(ATKP_URL, 'hsbi.de')}: {ATKP_URL}</p>", ATKP_BOOKS),
     Shelf("Werkstätten", "<p>Alle Werkstätten des Fachbereichs, interdisziplinär genutzt.</p>", WERKSTAETTEN),
     Shelf("Gremien", "<p>Gremien und Beauftragte des Fachbereichs.</p>", [gremium_book(n) for n in GREMIEN_SLUGS]),
-    Shelf("Organisation", "<p>Interne Informationen für Hilfskräfte. Nicht öffentlich.</p>",
-          [SHK_BOOK, WHK_BOOK, AUSHILFEN_BOOK, VERANSTALTUNGEN_BOOK], internal=True),
+    Shelf("Personalangelegenheiten",
+          "<p>Interne Informationen je Personengruppe. Weitere Gruppen folgen. Nicht öffentlich.</p>",
+          [SHK_BOOK, WHK_BOOK, AUSHILFEN_BOOK], internal=True),
+    Shelf("Organisation", "<p>Interne Abläufe, Veranstaltungen und Wiki-Pflege. Nicht öffentlich.</p>",
+          [VERANSTALTUNGEN_BOOK, WIKI_PFLEGE_BOOK], internal=True),
+    Shelf("Zugangsdaten", "<p>Geschütztes Regal, nur mit der Rolle Zugangsdaten sichtbar. "
+          "Eigenes Regal, damit „Berechtigungen auf Bücher kopieren“ kein anderes Buch öffnet.</p>",
+          [ZUGANGSDATEN_BOOK], internal=True),
 ]
 
 COMMENT = "comment-create-all"
+WATCHER = "Dienstkonto HSBI-Abgleich"
 ROLES = [
     {"display_name": "SHK", "permissions": [COMMENT],
      "description": "Studentische Hilfskräfte: lesen das Buch SHK. Regal- und Buchrechte setzt der Admin."},
@@ -465,6 +585,12 @@ ROLES = [
      "description": "Angestellte: bearbeiten das Buch Veranstaltungen. Regal- und Buchrechte setzt der Admin."},
     {"display_name": "Lehrende", "permissions": [COMMENT, "templates-manage"],
      "description": "Lehrende: bearbeiten das Buch Veranstaltungen. Regal- und Buchrechte setzt der Admin."},
+    {"display_name": WATCHER, "permissions": ["access-api"],
+     "description": "Dienstkonto des HSBI-Abgleichs: liest Personalangelegenheiten, legt Seiten in Wiki-Pflege an. "
+                    "Regal- und Buchrechte setzt der Admin."},
+    {"display_name": "Zugangsdaten", "permissions": [],
+     "description": "Dürfen das Buch Zugangsdaten lesen und ändern. Keine weiteren Rechte. "
+                    "Regal- und Buchrechte setzt der Admin."},
 ]
 
 USERS = [
@@ -474,4 +600,7 @@ USERS = [
     {"name": "Luca Aushilfe", "email": "luca.aushilfe@beispiel.test", "roles": ["Viewer", "Aushilfe"]},
     {"name": "Alex Angestellte", "email": "alex.angestellte@beispiel.test", "roles": ["Viewer", "Angestellte"]},
     {"name": "Robin Lehrende", "email": "robin.lehrende@beispiel.test", "roles": ["Viewer", "Lehrende"]},
+    {"name": "Mika Zugangsdaten", "email": "mika.zugangsdaten@beispiel.test", "roles": ["Viewer", "Zugangsdaten"]},
+    {"name": "Dienstkonto HSBI-Abgleich (Demo)", "email": "hsbi-abgleich@beispiel.test",
+     "roles": ["Viewer", WATCHER]},
 ]

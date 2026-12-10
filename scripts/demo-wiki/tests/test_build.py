@@ -44,7 +44,7 @@ class BuildTests(unittest.TestCase):
     def test_build_creates_all(self):
         self.run_build()
         books, chapters, pages = expected_counts()
-        self.assertEqual(len(self.api.tables["shelves"]), 7)
+        self.assertEqual(len(self.api.tables["shelves"]), 10)
         self.assertEqual(len(self.api.tables["books"]), books)
         self.assertEqual(len(self.api.tables["chapters"]), chapters)
         self.assertEqual(len(self.api.tables["pages"]), pages)
@@ -74,7 +74,7 @@ class BuildTests(unittest.TestCase):
         books, chapters, pages = expected_counts()
         self.assertEqual(len(self.api.tables["books"]), books)
         self.assertEqual(len(self.api.tables["pages"]), pages)
-        self.assertEqual(len(self.api.tables["shelves"]), 7)
+        self.assertEqual(len(self.api.tables["shelves"]), 10)
 
     def test_recreates_when_owned_id_is_gone(self):
         self.run_build()
@@ -137,6 +137,26 @@ class BuildTests(unittest.TestCase):
         self.assertIn("Team Öffentlichkeitsarbeit", names)
         obj = self.api.by_name("books", "Objektwerkstatt")[0]["id"]
         self.assertFalse([c for c in self.api.tables["chapters"].values() if c["book_id"] == obj])
+
+
+    def test_books_move_between_shelves_on_existing_wiki(self):
+        """Altbestand: SHK, WHK, Aushilfen lagen im Regal Organisation und wandern ins neue Regal."""
+        legacy = [C.Shelf("Organisation", "alt", [C.SHK_BOOK, C.WHK_BOOK, C.AUSHILFEN_BOOK, C.VERANSTALTUNGEN_BOOK],
+                          internal=True)]
+        state = State(self.state_path)
+        build(self.api, state, legacy, structure_only=True, base_url=BASE)
+        org = self.api.by_name("shelves", "Organisation")[0]["id"]
+        self.assertEqual(len(self.api.tables["shelves"][org]["books"]), 4)
+        self.run_build(structure_only=True)
+        names = {i: [self.api.tables["books"][b["id"]]["name"] for b in self.api.tables["shelves"][i]["books"]]
+                 for i in self.api.tables["shelves"]}
+        self.assertEqual(self.api.by_name("shelves", "Organisation")[0]["id"], org)  # gleiches Regal
+        self.assertEqual(names[org], ["Veranstaltungen (Beispiel)", "Wiki-Pflege"])
+        zd = self.api.by_name("shelves", "Zugangsdaten")[0]["id"]
+        self.assertEqual(names[zd], ["Zugangsdaten"])
+        pers = self.api.by_name("shelves", "Personalangelegenheiten")[0]["id"]
+        self.assertEqual(names[pers], ["SHK", "WHK", "Aushilfen"])
+        self.assertEqual(len(self.api.tables["books"]), expected_counts(True)[0])  # nichts doppelt angelegt
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 # Secrets
 .env
 transcoder/transcoder.env
+scripts/hsbi-abgleich/abgleich.env
 
 # Runtime data (database, uploads, logs, keys)
 data/
@@ -21,3 +22,4 @@ scripts/demo-wiki/demo-state.json
 scripts/demo-wiki/demo-creds.json
 scripts/demo-wiki/media/
 .superpowers/
+scripts/hsbi-abgleich/abgleich-state.json

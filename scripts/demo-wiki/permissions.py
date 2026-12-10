@@ -8,16 +8,27 @@ from pathlib import Path
 
 from bsapi import ConfigError
 from build import State, ensure
-from content import ROLES, SHELVES, USERS
+from content import ROLES, SHELVES, USERS, WATCHER
 
 BUILTIN = ("Admin", "Editor", "Viewer", "Dienstkonto Video-Konverter")
 CONVERTER = "Dienstkonto Video-Konverter"
 
 # internes Buch → Rollen, die es lesen dürfen
-READERS = {"SHK": ["SHK", "WHK"], "WHK": ["WHK"], "Aushilfe": ["Aushilfe"], "Veranstaltungen": ["WHK"]}
-SHELF_READERS = ["SHK", "WHK", "Aushilfe", "Angestellte", "Lehrende", "Editor"]
+READERS = {"SHK": ["SHK", "WHK", WATCHER], "WHK": ["WHK", WATCHER], "Aushilfe": ["Aushilfe", WATCHER],
+           "Veranstaltungen": ["WHK"], "Wiki-Pflege": [], "Zugangsdaten": []}
 # internes Buch → Rollen, die zusätzlich anlegen und bearbeiten dürfen
-WRITERS = {"Veranstaltungen": ["Angestellte", "Lehrende"]}
+WRITERS = {"Veranstaltungen": ["Angestellte", "Lehrende"], "Wiki-Pflege": [WATCHER]}
+# internes Buch → Rollen mit allen Rechten inklusive Löschen
+FULL = {"Zugangsdaten": ["Zugangsdaten"]}
+# Ausnahmen vom Standard (Editor und Dienstkonto Video-Konverter bekommen sonst jedes interne Buch)
+NO_EDITOR = {"Zugangsdaten"}
+NO_CONVERTER = {"Zugangsdaten", "Wiki-Pflege"}
+# internes Regal → Rollen, die es sehen dürfen
+SHELF_READERS = {
+    "Personalangelegenheiten": ["SHK", "WHK", "Aushilfe", "Editor", WATCHER],
+    "Organisation": ["Angestellte", "Lehrende", "WHK", "Editor"],
+    "Zugangsdaten": ["Zugangsdaten"],
+}
 
 CLOSED = {"inheriting": False, "view": False, "create": False, "update": False, "delete": False}
 
@@ -78,15 +89,18 @@ def ensure_users(api, state: State, roles: dict[str, int], creds_path: Path) -> 
 
 def internal_permissions(book_role: str, roles: dict[str, int]) -> dict:
     perms = [_perm(roles[r], True, True, True) for r in WRITERS.get(book_role, [])]
+    perms += [_perm(roles[r], True, True, True, True) for r in FULL.get(book_role, [])]
     perms += [_perm(roles[r], view=True) for r in READERS[book_role]]
-    perms.append(_perm(roles["Editor"], True, True, True, True))
-    perms.append(_perm(roles[CONVERTER], view=True, update=True))
+    if book_role not in NO_EDITOR:
+        perms.append(_perm(roles["Editor"], True, True, True, True))
+    if book_role not in NO_CONVERTER:
+        perms.append(_perm(roles[CONVERTER], view=True, update=True))
     return {"fallback_permissions": dict(CLOSED), "role_permissions": perms}
 
 
-def shelf_permissions(roles: dict[str, int]) -> dict:
+def shelf_permissions(roles: dict[str, int], shelf_name: str) -> dict:
     return {"fallback_permissions": dict(CLOSED),
-            "role_permissions": [_perm(roles[r], view=True) for r in SHELF_READERS]}
+            "role_permissions": [_perm(roles[r], view=True) for r in SHELF_READERS[shelf_name]]}
 
 
 def protector(api, roles: dict[str, int]):
@@ -95,7 +109,7 @@ def protector(api, roles: dict[str, int]):
         if kind == "book":
             api.put(f"/content-permissions/book/{oid}", internal_permissions(item.internal, roles))
         else:
-            api.put(f"/content-permissions/bookshelf/{oid}", shelf_permissions(roles))
+            api.put(f"/content-permissions/bookshelf/{oid}", shelf_permissions(roles, item.name))
     return protect
 
 
@@ -104,7 +118,7 @@ def apply_permissions(api, state: State, roles: dict[str, int]) -> None:
         if shelf.internal:
             sid = state.get(f"shelf:{shelf.name}")
             if sid:
-                api.put(f"/content-permissions/bookshelf/{sid}", shelf_permissions(roles))
+                api.put(f"/content-permissions/bookshelf/{sid}", shelf_permissions(roles, shelf.name))
         for book in shelf.books:
             if book.internal:
                 bid = state.get(f"book:{book.name}")

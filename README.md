@@ -10,7 +10,9 @@ Das Repository enthält die komplette Einrichtung als Docker-Compose-Projekt:
 | **Theme `hsbi-fb1`** | Corporate Design der HSBI für den FB Gestaltung (CD-Manual 2023-04, Kap. 19) |
 | **Galerie** (im Theme) | Video- und PDF-Anhänge einer Seite als Kacheln mit Player (ersetzt die QuickHelp-Galerie) |
 | **QR-Etiketten** (im Theme) | QR-Code je Seite und druckfertiges Etikett 62 × 62 mm (Brother QL-820NWB, DK-22205) |
+| **Checklisten** (im Theme, optional) | Aufgabenlisten in Seiten lassen sich abhaken, mit Name und Zeit; per Schalter `HSBI_CHECKLISTEN` aktivierbar |
 | **Dienst `transcoder`** | Wandelt hochgeladene Videos automatisch in web-optimierte MP4 um (ersetzt den QuickHelp-Cronjob) |
+| **Dienst `hsbi-abgleich`** | Meldet, wenn sich eine im Wiki verlinkte hsbi.de-Seite ändert (optional) |
 
 ---
 
@@ -19,14 +21,15 @@ Das Repository enthält die komplette Einrichtung als Docker-Compose-Projekt:
 1. [Voraussetzungen](#voraussetzungen)
 2. [Einrichtung](#einrichtung)
 3. [Video-Konverter einrichten](#video-konverter-einrichten)
-4. [Erste Schritte in Bookstack](#erste-schritte-in-bookstack)
-5. [Funktionen im Überblick](#funktionen-im-überblick)
-6. [Betrieb](#betrieb)
-7. [Konfiguration](#konfiguration)
-8. [Aufbau des Repositorys](#aufbau-des-repositorys)
-9. [Sicherheit und Lizenzen](#sicherheit-und-lizenzen)
-10. [Lizenz](#lizenz)
-11. [Fehlerbehebung](#fehlerbehebung)
+4. [HSBI-Abgleich](#hsbi-abgleich)
+5. [Erste Schritte in Bookstack](#erste-schritte-in-bookstack)
+6. [Funktionen im Überblick](#funktionen-im-überblick)
+7. [Betrieb](#betrieb)
+8. [Konfiguration](#konfiguration)
+9. [Aufbau des Repositorys](#aufbau-des-repositorys)
+10. [Sicherheit und Lizenzen](#sicherheit-und-lizenzen)
+11. [Lizenz](#lizenz)
+12. [Fehlerbehebung](#fehlerbehebung)
 
 ---
 
@@ -119,6 +122,37 @@ Eine Anmeldung über die Oberfläche ist für dieses Konto nicht vorgesehen.
 
 Ein erneuter Aufruf von `create-transcoder-account.sh` stellt ein neues Token aus. Alte Tokens danach in Bookstack löschen: *Einstellungen → Benutzer → Video-Konverter → API-Tokens*.
 
+## HSBI-Abgleich
+
+Optional. Das Wiki verlinkt auf hsbi.de, statt Inhalte zu kopieren. Der Dienst prüft die Seiten, die mit dem Schlagwort `HSBI-Quelle` (Wert: die Adresse) markiert sind, und legt bei einer Änderung im Buch **Wiki-Pflege** eine Prüfseite „HSBI-Änderung: …“ mit Status `offen` an. Es wird nichts automatisch übernommen. Details stehen in `scripts/hsbi-abgleich/LIESMICH.md`.
+
+**Einrichten.** Konto, Rolle und Token lassen sich nicht per Skript anlegen, die Bookstack-API kann keine Tokens erstellen. Als Admin von Hand:
+
+1. Rolle **Dienstkonto HSBI-Abgleich** mit dem Recht *API nutzen* anlegen. Wer das Demo-Wiki-Skript laufen lässt, bekommt Rolle und Rechte dort schon angelegt.
+2. Benutzer mit dieser Rolle anlegen (keine weitere Rolle nötig). Das Konto muss Seiten mit dem Schlagwort lesen dürfen (z. B. Personalangelegenheiten) und im Buch Wiki-Pflege Seiten anlegen und ändern dürfen. Das Buch Zugangsdaten bekommt es nicht.
+3. Unter *Profil → API-Tokens* des Kontos ein Token erzeugen.
+4. Konfiguration anlegen und Token eintragen:
+
+   ```bash
+   cp scripts/hsbi-abgleich/abgleich.env.example scripts/hsbi-abgleich/abgleich.env
+   chmod 600 scripts/hsbi-abgleich/abgleich.env
+   mkdir -p data/abgleich
+   ```
+
+   In `abgleich.env` `BOOKSTACK_TOKEN_ID` und `BOOKSTACK_TOKEN_SECRET` setzen, `BOOKSTACK_PUBLIC_URL` auf die öffentliche Adresse stellen. `data/abgleich` muss für uid 1000 beschreibbar sein, dort liegt die Statusdatei.
+
+**Starten.** Erst ein Probelauf ohne Schreibzugriff, dann der Dienst:
+
+```bash
+docker compose --profile abgleich run --rm hsbi-abgleich python3 /app/abgleich.py --dry-run
+docker compose --profile abgleich up -d --build hsbi-abgleich
+docker compose logs -f hsbi-abgleich
+```
+
+Der Dienst läuft einmal täglich (`INTERVAL`, Standard 86400 Sekunden). Der erste Lauf speichert nur den Ausgangsstand.
+
+**Freigabe.** Ein Editor sieht die Prüfseite im Buch Wiki-Pflege, schaut die Quelle an, passt bei Bedarf die Kurzinfo im Wiki an und setzt am Prüfauftrag das Schlagwort `Status` auf `erledigt`. Der aktuelle Text gilt dann als neuer Ausgangsstand. Mails verschickt Bookstack nur, wenn `MAIL_*` gesetzt ist und die Editoren das Buch Wiki-Pflege beobachten.
+
 ## Erste Schritte in Bookstack
 
 Diese Einstellungen gehören zur Einrichtung. Sie lassen sich nicht per Datei vorgeben, man setzt sie als Admin unter *Einstellungen*:
@@ -164,6 +198,27 @@ Rechts auf jeder Seite steht der Block **QR-Etikett**, sichtbar nur für Nutzer 
 - **„QR-Code als SVG“** lädt den Code als Vektorgrafik herunter, z. B. für Plakate.
 
 Die Adresse im QR-Code kommt aus `APP_URL`. Etiketten deshalb erst drucken, wenn die endgültige Adresse feststeht.
+
+### Interaktive Checklisten (optional)
+
+Aufgabenlisten, die im Editor als Aufgabenliste (Kontrollkästchen) angelegt sind, lassen sich auf der Seite abhaken. Neben dem Punkt erscheinen Name und Zeit der Person, die ihn abgehakt hat. Gedacht ist das z. B. für den Aufbau bei Veranstaltungen. Die Funktion ist standardmäßig **aus** (siehe [Konfiguration](#konfiguration)).
+
+- **Wer abhaken darf:** Wer die Seite sehen kann **und** in der Rolle das Recht *Kommentare erstellen* hat. Das Recht gilt für die ganze Rolle, wer abhaken darf, darf also auch kommentieren. Alle anderen sehen die Haken nur. Gäste (nicht angemeldet) können nie abhaken, auch wenn die Rolle *Public* *Kommentare erstellen* hat. Sie teilen sich ein Konto, ein Haken ließe sich keiner Person zuordnen.
+- **Wer einen Haken entfernen darf:** die Person, die ihn gesetzt hat, und jeder mit Bearbeitungsrecht an der Seite.
+- **Ablage:** Die Haken stehen nicht in der Seite, sondern in der Tabelle `hsbi_checklist_ticks` in der Bookstack-Datenbank. Die Tabelle wird beim ersten Abhaken angelegt, ohne Bookstack-Migration, und ist im normalen Datenbank-Dump enthalten. Beim normalen Löschen einer Seite bleiben die Haken erhalten, sie kommen mit, wenn die Seite aus dem Papierkorb wiederhergestellt wird. Erst beim endgültigen Löschen (Papierkorb leeren) werden die Haken der Seite aus der Tabelle entfernt.
+- **Ein Punkt ist sein Text:** Ein Punkt wird über seinen Wortlaut erkannt, bei Unterpunkten zusammen mit dem Wortlaut der übergeordneten Punkte. Wird er (oder ein übergeordneter Punkt) umformuliert, ist der Haken weg und der Punkt wieder offen. Punkte mit unterschiedlichem Wortlaut dürfen umsortiert werden. **Ausnahme gleicher Wortlaut:** Stehen mehrere Punkte mit demselben Text auf derselben Ebene unter demselben übergeordneten Punkt (bzw. mehrfach auf oberster Ebene), unterscheidet sie nur ihre Reihenfolge. Ein Haken folgt dann der Position: Wird der erste von zwei gleichen Punkten gelöscht oder werden sie vertauscht, steht der Haken beim anderen.
+- **Eingebundene Seiten:** Steht der Text eines Punktes auch in einer per `{{@…}}` eingebundenen Seite, ist der Punkt nicht abhakbar. So landet kein Haken beim falschen Punkt.
+- **Neue Checkliste je Veranstaltung:** über eine Bookstack-Seitenvorlage. Eine Seite, die aus einer Vorlage entsteht, startet ohne Haken. Im Editor gespeicherte Haken werden ignoriert.
+- **Export:** PDF, HTML und Text enthalten die Haken mit Name und Zeit, der Markdown-Export nicht. Auch der ZIP-Export (für den Import in ein anderes Wiki) und das Feld `html` beim Lesen einer Seite über die API enthalten keine Haken. Die Versionsansicht zeigt keine Haken.
+- **Abschalten für eine Seite:** Schlagwort `Checkliste` mit dem Wert `aus`.
+
+### Zugangsdaten im Wiki
+
+Passwörter gehören bewusst ins Wiki, aber nur ins geschützte Buch **Zugangsdaten** (Regal Organisation). Alle Konten mit Zugriff haben Zwei-Faktor-Anmeldung.
+
+- **Wer es sieht:** nur Konten mit der Rolle **Zugangsdaten** und Admins. Editoren, der Video-Konverter und das Dienstkonto HSBI-Abgleich sehen es nicht. Die Rolle hat sonst keine Rechte.
+- **Regeln** (stehen auch in der Seite „Regeln für Zugangsdaten“): Nach einem Passwortwechsel die alte Version im Versionsverlauf löschen. Nichts exportieren, ausdrucken oder als Screenshot weitergeben. Wer ausscheidet, verliert die Rolle.
+- **Bekannte Restrisiken:** Alte Versionen enthalten alte Passwörter, bis sie gelöscht sind. Admins sehen alles. Die Datenbank und ihre Dumps sind nicht verschlüsselt, Passwörter stehen darin im Klartext. Datensicherungen deshalb schützen.
 
 ### Video-Konverter
 
@@ -217,8 +272,10 @@ Alle Daten liegen in `data/`. Gesichert werden müssen:
   docker compose exec -T bookstack_db sh -c 'mariadb-dump -u bookstack -p"$MYSQL_PASSWORD" --single-transaction --routines bookstack' > backup-$(date +%F).sql
   ```
 
+- **Datenbank und Checklisten:** Die Haken der Checklisten liegen in der Tabelle `hsbi_checklist_ticks` derselben Datenbank und sind im Dump enthalten. Beim Zurückspielen eines Dumps kommen sie mit.
 - **Uploads, Bilder und Anhänge:** `data/app/www/files/`, `data/app/www/images/` und `data/app/www/uploads/`
-- **`.env`**, vor allem `APP_KEY`, und `transcoder/transcoder.env`
+- **`.env`**, vor allem `APP_KEY`, `transcoder/transcoder.env` und `scripts/hsbi-abgleich/abgleich.env`
+- **`data/abgleich/`** (Statusdatei des HSBI-Abgleichs; ohne sie wird der Ausgangsstand neu gespeichert)
 
 Zum Wiederherstellen: Repository und `.env` bereitstellen, die Dateien zurückkopieren, Bookstack starten und den Dump einspielen:
 
@@ -257,6 +314,11 @@ Die Images sind bewusst auf die getesteten Versionen festgelegt, `BOOKSTACK_VERS
 | `HTTP_PORT` | nein | Port auf dem Host, Standard `8081` |
 | `TZ`, `PUID`, `PGID` | nein | Zeitzone und Benutzer-/Gruppen-ID für die Dateien in `data/` |
 | `BOOKSTACK_VERSION`, `MARIADB_VERSION` | nein | Image-Versionen (siehe Updates) |
+| `HSBI_CHECKLISTEN` | nein | `true` schaltet die interaktiven Checklisten ein, Standard `false` (siehe unten) |
+
+**`HSBI_CHECKLISTEN`:** Bei `false` oder fehlender Variable legt das Theme keine Tabelle und keine Routen an, Ansicht und Export bleiben unverändert. Mit `true` und `docker compose up -d bookstack` ist die Funktion aktiv, die Tabelle `hsbi_checklist_ticks` entsteht beim ersten Abhaken. Ausnahme: Der Theme-Test `scripts/theme-test.sh --app tests/theme/ChecklistenStoreTest.php` legt die Tabelle in der Datenbank an, gegen die er läuft, auch wenn der Schalter aus ist. Rechte, Ablage und Export stehen unter [Interaktive Checklisten](#interaktive-checklisten-optional).
+
+> **Achtung `config:cache`:** Das Theme liest den Schalter mit `env()`. Wer im Container `php artisan config:cache` ausführt, bekommt von `env()` danach nur noch `null`. Die Checklisten schalten sich dann **stillschweigend ab**, ohne Fehlermeldung. Den Cache mit `php artisan config:clear` leeren und den Container neu starten.
 
 ### Fest in `compose.yaml`
 
@@ -289,13 +351,14 @@ Danach `docker compose up -d bookstack` ausführen.
 ## Aufbau des Repositorys
 
 ```
-compose.yaml                 Dienste: bookstack, bookstack_db, transcoder (Profil "transcoder")
+compose.yaml                 Dienste: bookstack, bookstack_db, transcoder (Profil "transcoder"), hsbi-abgleich (Profil "abgleich")
 .env.example                 Vorlage für .env (Geheimnisse, Adresse, Port)
 config/zz-hsbi.ini         PHP-Einstellungen (Uploadgröße)
 themes/hsbi-fb1/             Bookstack-Theme
-  functions.php              QR-Routen, Galerie-Logik, View-Block "QR-Etikett"
+  functions.php              QR-Routen, Galerie-Logik, View-Block "QR-Etikett", lädt lib/ bei HSBI_CHECKLISTEN=true
+  lib/                       Checklisten: Routen, Speicher (Tabelle hsbi_checklist_ticks), HTML-Einfügung
   layouts/parts/             Overrides: Farben/Schrift/Stylesheet, Logo im Kopf
-  hsbi/                      Eigene Vorlagen: Galerie, QR-Block, QR-Etikett
+  hsbi/                      Eigene Vorlagen: Galerie, QR-Block, QR-Etikett, Checklisten
   icons/print.svg            Zusätzliches Icon
   public/hsbi.css            Stylesheet (CD, Galerie, QR-Block)
   public/fonts/, public/img/ CD-Dateien (nicht im Repo, per Skript installiert)
@@ -304,13 +367,15 @@ scripts/
   install-cd-assets.sh       Schrift und Logo aus dem CD-Paket ins Theme kopieren
   create-transcoder-account.sh / .php
                              Dienstkonto und API-Token für den Konverter anlegen
+  hsbi-abgleich/             Änderungsüberwachung für hsbi.de-Links (siehe LIESMICH.md)
+  demo-wiki/                 Demo-Gerüst mit Beispielinhalten per API anlegen/prüfen (siehe LIESMICH.md)
 LICENSE                      MIT-Lizenz
 data/                        Laufzeitdaten (nicht im Repo)
 ```
 
 ## Sicherheit und Lizenzen
 
-- **Nicht ins Repository gehören** `.env`, `transcoder/transcoder.env` und `data/`. Die `.gitignore` schließt sie aus.
+- **Nicht ins Repository gehören** `.env`, `transcoder/transcoder.env`, `scripts/hsbi-abgleich/abgleich.env` und `data/`. Die `.gitignore` schließt sie aus.
 - **Schrift und Logo:** „HSBI Lausanne“ und die HSBI-Logos sind lizenziert bzw. markenrechtlich geschützt und deshalb ebenfalls nicht im Repository. Bookstack liefert die Schriftdateien unter `/theme/hsbi-fb1/fonts/` ohne Login aus, weil Browser sie auch auf öffentlichen Seiten laden müssen. Vor dem öffentlichen Betrieb klären, ob die Schriftlizenz die Nutzung als Webfont erlaubt.
 - **Rechte:** Das Dienstkonto des Konverters hat nur API-, Lese-, Seitenbearbeitungs- und Anhangrechte.
 - **Zugriff des Konverters:** Er liest die Upload-Dateien nur (`:ro`) und schreibt ausschließlich über die Bookstack-API.

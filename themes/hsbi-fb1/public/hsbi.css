@@ -91,6 +91,8 @@ html.dark-mode .content-wrap.card { border-top-color: #3a3833; }
 html.dark-mode .grid-card { border-color: #3a3833 !important; }
 html.dark-mode .grid-card:hover { background-color: #222; }
 .grid-card .grid-card-footer { border-top: 1px solid var(--hsbi-line); }
+/* Long shelf/book names (e.g. Fachgruppen) get three lines instead of two */
+.grid-card h2.text-limit-lines-2 { -webkit-line-clamp: 3; line-clamp: 3; }
 .featured-image-container-wrap { border-bottom: 1px solid var(--hsbi-line); }
 
 /* Lists */
@@ -598,3 +600,14 @@ html.dark-mode .hsbi-badge-web { background: #3a3833; border-color: #3a3833; }
 /* Aktionen-Menüs nicht breiter als die Seitenleiste (sonst links abgeschnitten) */
 #actions .dropdown-menu { left: 0; right: 0; min-width: 0; width: auto; }
 #actions .dropdown-menu .icon-item, #actions .dropdown-menu a { white-space: normal; }
+
+/* ---------- Checklisten ---------- */
+.page-content .hsbi-chk-meta { font-size: 13px; color: var(--hsbi-inactive); white-space: nowrap; }
+/* Die Formular-Regel "input[type=checkbox]:checked + span" (Abschnitt Forms) trifft auch den Meta-Text
+   direkt nach einem abgehakten Kästchen; hier zurücksetzen (höhere Spezifität). */
+.page-content .task-list-item span.hsbi-chk-meta { background: none; border: 0; }
+/* Abhakbare Kästchen: mindestens 24 x 24 px Klickfläche (Handy) */
+.page-content li.hsbi-chk-clickable > input[type=checkbox],
+.page-content li.hsbi-chk-clickable > p > input[type=checkbox] {
+    width: 24px; height: 24px; margin: 0 6px 0 0; vertical-align: middle; cursor: pointer;
+}

@@ -33,6 +33,8 @@ services:
       - APP_KEY=${APP_KEY:?APP_KEY fehlt in .env}
       - APP_LANG=de
       - APP_THEME=hsbi-fb1
+      # Interactive checklists in the theme (off by default, see README)
+      - HSBI_CHECKLISTEN=${HSBI_CHECKLISTEN:-false}
       # Upload limit in MB; must match upload_max_filesize in config/zz-hsbi.ini
       - FILE_UPLOAD_SIZE_LIMIT=2048
       # Also read our PHP settings from /hsbi-php (after the image's /config/php)
@@ -74,6 +76,22 @@ services:
       - transcoder-work:/work
     profiles:
       - transcoder
+
+  # Watches hsbi.de pages linked in the wiki (tag HSBI-Quelle) and creates review pages.
+  # Needs a service account and API token, see README "HSBI-Abgleich".
+  hsbi-abgleich:
+    build: ./scripts/hsbi-abgleich
+    restart: unless-stopped
+    depends_on:
+      - bookstack
+    env_file:
+      - path: ./scripts/hsbi-abgleich/abgleich.env
+        required: false
+    volumes:
+      # Bind mount, must be writable for uid 1000 (mkdir -p data/abgleich)
+      - ./data/abgleich:/data
+    profiles:
+      - abgleich
 
 volumes:
   transcoder-work:
